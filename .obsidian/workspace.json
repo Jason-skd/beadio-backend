@@ -20,8 +20,37 @@
               "icon": "lucide-file",
               "title": "README"
             }
+          },
+          {
+            "id": "2cde774f028584eb",
+            "type": "leaf",
+            "state": {
+              "type": "markdown",
+              "state": {
+                "file": "README.md",
+                "mode": "source",
+                "source": false
+              },
+              "icon": "lucide-file",
+              "title": "README"
+            }
+          },
+          {
+            "id": "289dacbe8788e2e2",
+            "type": "leaf",
+            "state": {
+              "type": "markdown",
+              "state": {
+                "file": "CLAUDE.md",
+                "mode": "source",
+                "source": false
+              },
+              "icon": "lucide-file",
+              "title": "CLAUDE"
+            }
           }
-        ]
+        ],
+        "currentTab": 2
       }
     ],
     "direction": "vertical"
@@ -94,7 +123,7 @@
             "state": {
               "type": "backlink",
               "state": {
-                "file": "README.md",
+                "file": "CLAUDE.md",
                 "collapseAll": false,
                 "extraContext": false,
                 "sortOrder": "alphabetical",
@@ -104,7 +133,7 @@
                 "unlinkedCollapsed": true
               },
               "icon": "links-coming-in",
-              "title": "Backlinks for README"
+              "title": "Backlinks for CLAUDE"
             }
           },
           {
@@ -113,12 +142,12 @@
             "state": {
               "type": "outgoing-link",
               "state": {
-                "file": "README.md",
+                "file": "CLAUDE.md",
                 "linksCollapsed": false,
                 "unlinkedCollapsed": true
               },
               "icon": "links-going-out",
-              "title": "Outgoing links from README"
+              "title": "Outgoing links from CLAUDE"
             }
           },
           {
@@ -156,13 +185,13 @@
             "state": {
               "type": "outline",
               "state": {
-                "file": "README.md",
+                "file": "CLAUDE.md",
                 "followCursor": false,
                 "showSearch": false,
                 "searchQuery": ""
               },
               "icon": "lucide-list",
-              "title": "Outline of README"
+              "title": "Outline of CLAUDE"
             }
           }
         ]
@@ -183,6 +212,21 @@
       "bases:Create new base": false
     }
   },
-  "active": "99ad9994dea613c4",
-  "lastOpenFiles": []
+  "active": "289dacbe8788e2e2",
+  "lastOpenFiles": [
+    "README.md",
+    "CLAUDE.md",
+    "DevDoc.md",
+    "reference/util/logger/log.kt",
+    "reference/util/logger/LogLevel.kt",
+    "reference/util/logger/CustomException.kt",
+    "reference/util/deformatDuration/DeformatDuration.kt",
+    "reference/util/logger",
+    "reference/util/deformatDuration",
+    "reference/util",
+    "reference/infrastructure/persistence/impl/JsonPersistent.kt",
+    "reference/infrastructure/videoInvestigator/impl/LiruVideoInvestigator.kt",
+    "reference/infrastructure/videoFetcher/impl/LiruVideoFetcher.kt",
+    "CLAUDE.md"
+  ]
 }
