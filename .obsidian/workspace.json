@@ -41,12 +41,12 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "CLAUDE.md",
+                "file": "DevDoc.md",
                 "mode": "source",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "CLAUDE"
+              "title": "DevDoc"
             }
           }
         ],
@@ -123,7 +123,7 @@
             "state": {
               "type": "backlink",
               "state": {
-                "file": "CLAUDE.md",
+                "file": "DevDoc.md",
                 "collapseAll": false,
                 "extraContext": false,
                 "sortOrder": "alphabetical",
@@ -133,7 +133,7 @@
                 "unlinkedCollapsed": true
               },
               "icon": "links-coming-in",
-              "title": "Backlinks for CLAUDE"
+              "title": "Backlinks for DevDoc"
             }
           },
           {
@@ -142,12 +142,12 @@
             "state": {
               "type": "outgoing-link",
               "state": {
-                "file": "CLAUDE.md",
+                "file": "DevDoc.md",
                 "linksCollapsed": false,
                 "unlinkedCollapsed": true
               },
               "icon": "links-going-out",
-              "title": "Outgoing links from CLAUDE"
+              "title": "Outgoing links from DevDoc"
             }
           },
           {
@@ -185,13 +185,13 @@
             "state": {
               "type": "outline",
               "state": {
-                "file": "CLAUDE.md",
+                "file": "DevDoc.md",
                 "followCursor": false,
                 "showSearch": false,
                 "searchQuery": ""
               },
               "icon": "lucide-list",
-              "title": "Outline of CLAUDE"
+              "title": "Outline of DevDoc"
             }
           }
         ]
@@ -214,19 +214,20 @@
   },
   "active": "289dacbe8788e2e2",
   "lastOpenFiles": [
-    "README.md",
+    "build/libs/beadio-backend.jar",
+    "build/tmp/shadowJar/MANIFEST.MF",
+    "build/tmp/shadowJar",
+    "build/libs/beadio_backend-0.0.1.jar",
+    "build/libs",
+    "build/tmp/jar/MANIFEST.MF",
+    "build/tmp/jar",
+    "build/tmp",
+    "build/kotlin/compileKotlin/cacheable/caches-jvm/inputs/source-to-output.tab",
+    "build/kotlin/compileKotlin/cacheable/caches-jvm/inputs/source-to-output.tab_i",
+    "build/kotlin/compileKotlin/cacheable/caches-jvm/inputs/source-to-output.tab_i.len",
     "CLAUDE.md",
+    "reference/README.md",
     "DevDoc.md",
-    "reference/util/logger/log.kt",
-    "reference/util/logger/LogLevel.kt",
-    "reference/util/logger/CustomException.kt",
-    "reference/util/deformatDuration/DeformatDuration.kt",
-    "reference/util/logger",
-    "reference/util/deformatDuration",
-    "reference/util",
-    "reference/infrastructure/persistence/impl/JsonPersistent.kt",
-    "reference/infrastructure/videoInvestigator/impl/LiruVideoInvestigator.kt",
-    "reference/infrastructure/videoFetcher/impl/LiruVideoFetcher.kt",
-    "CLAUDE.md"
+    "README.md"
   ]
 }

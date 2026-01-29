@@ -1,0 +1,56 @@
+[versions]
+kotlin = "2.3.0"
+ktor = "3.1.1"
+coroutines = "1.10.1"
+serialization = "1.8.0"
+logback = "1.5.16"
+playwright = "1.58.0"
+kotlin-logging = "3.0.5"
+koin = "4.0.2"
+
+[libraries]
+# BOM
+ktor-bom = { module = "io.ktor:ktor-bom", version.ref = "ktor" }
+coroutines-bom = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-bom", version.ref = "coroutines" }
+koin-bom = { module = "io.insert-koin:koin-bom", version.ref = "koin" }
+
+# Ktor Server
+ktor-server-core = { module = "io.ktor:ktor-server-core" }
+ktor-server-netty = { module = "io.ktor:ktor-server-netty" }
+ktor-server-config-yaml = { module = "io.ktor:ktor-server-config-yaml" }
+ktor-server-content-negotiation = { module = "io.ktor:ktor-server-content-negotiation" }
+ktor-serialization-json = { module = "io.ktor:ktor-serialization-kotlinx-json" }
+
+# Coroutines
+coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core" }
+
+# Serialization
+serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
+
+# Playwright
+playwright = { module = "com.microsoft.playwright:playwright", version.ref = "playwright" }
+
+# Koin
+koin-core = { module = "io.insert-koin:koin-core" }
+koin-ktor = { module = "io.insert-koin:koin-ktor" }
+koin-logger-slf4j = { module = "io.insert-koin:koin-logger-slf4j" }
+
+# Logging
+kotlin-logging = { module = "io.github.microutils:kotlin-logging-jvm", version.ref = "kotlin-logging" }
+logback = { module = "ch.qos.logback:logback-classic", version.ref = "logback" }
+
+# Test
+ktor-server-test = { module = "io.ktor:ktor-server-test-host" }
+kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test" }
+koin-test = { module = "io.insert-koin:koin-test" }
+
+[bundles]
+ktor-server = ["ktor-server-core", "ktor-server-netty", "ktor-server-config-yaml"]
+ktor-serialization = ["ktor-server-content-negotiation", "ktor-serialization-json"]
+koin = ["koin-core", "koin-ktor", "koin-logger-slf4j"]
+logging = ["kotlin-logging", "logback"]
+
+[plugins]
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+ktor = { id = "io.ktor.plugin", version.ref = "ktor" }

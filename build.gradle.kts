@@ -1,16 +1,20 @@
-val kotlin_version: String by project
-val logback_version: String by project
-
 plugins {
-    kotlin("jvm") version "2.3.0"
-    id("io.ktor.plugin") version "3.4.0"
+    alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.ktor)
 }
 
 group = "com.github.jasonskd"
 version = "0.0.1"
 
 application {
-    mainClass = "io.ktor.server.netty.EngineMain"
+    mainClass.set("io.ktor.server.netty.EngineMain")
+}
+
+ktor {
+    fatJar {
+        archiveFileName.set("beadio-backend.jar")
+    }
 }
 
 kotlin {
@@ -18,11 +22,32 @@ kotlin {
 }
 
 dependencies {
-    implementation("io.ktor:ktor-server-core-jvm")
-    implementation("io.ktor:ktor-server-netty")
-    implementation("ch.qos.logback:logback-classic:$logback_version")
-    implementation("io.ktor:ktor-server-core")
-    implementation("io.ktor:ktor-server-config-yaml")
-    testImplementation("io.ktor:ktor-server-test-host")
-    testImplementation("org.jetbrains.kotlin:kotlin-test-junit:$kotlin_version")
+    // BOM
+    implementation(platform(libs.ktor.bom))
+    implementation(platform(libs.coroutines.bom))
+    implementation(platform(libs.koin.bom))
+
+    // Ktor Server
+    implementation(libs.bundles.ktor.server)
+    implementation(libs.bundles.ktor.serialization)
+
+    // Coroutines
+    implementation(libs.coroutines.core)
+
+    // Serialization
+    implementation(libs.serialization.json)
+
+    // Playwright
+    implementation(libs.playwright)
+
+    // Koin DI
+    implementation(libs.bundles.koin)
+
+    // Logging
+    implementation(libs.bundles.logging)
+
+    // Test
+    testImplementation(libs.ktor.server.test)
+    testImplementation(libs.kotlin.test)
+    testImplementation(libs.koin.test)
 }
