@@ -4,7 +4,7 @@ plugins {
     alias(libs.plugins.ktor)
 }
 
-group = "com.github.jasonskd"
+group = "com.github.jasonskd.beadio_backend"
 version = "0.0.1"
 
 application {
