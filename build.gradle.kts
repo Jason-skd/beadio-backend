@@ -49,5 +49,6 @@ dependencies {
     // Test
     testImplementation(libs.ktor.server.test)
     testImplementation(libs.kotlin.test)
+    testImplementation(libs.coroutines.test)
     testImplementation(libs.koin.test)
 }

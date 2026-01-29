@@ -42,6 +42,7 @@ logback = { module = "ch.qos.logback:logback-classic", version.ref = "logback" }
 # Test
 ktor-server-test = { module = "io.ktor:ktor-server-test-host" }
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test" }
+coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test" }
 koin-test = { module = "io.insert-koin:koin-test" }
 
 [bundles]
