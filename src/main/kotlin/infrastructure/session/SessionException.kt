@@ -21,13 +21,6 @@ sealed class SessionException(override val message: String, cause: Throwable? = 
         override val logLevel: LogLevel = LogLevel.WARN
     }
 
-    data class UnknownPlaywrightException(
-        override val message: String = "Unknown exception",
-        override val cause: Throwable
-    ) : SessionException(message, cause) {
-        override val logLevel: LogLevel = LogLevel.ERROR
-    }
-
     data class TokenNotFoundException(override val message: String = "Token not found") :
         SessionException(message) {
         override val logLevel: LogLevel = LogLevel.DEBUG

@@ -4,22 +4,26 @@ import com.microsoft.playwright.*
 import com.microsoft.playwright.impl.TargetClosedError
 import com.microsoft.playwright.options.AriaRole
 
-object LiruAuthenticator : Authenticator {
+class LiruAuthenticator(private val channel: String) : Authenticator {
 
-    private const val LOGIN_URL = "https://moodle.scnu.edu.cn/my/"
-    private const val LOGIN_TIMEOUT_MS = 300_000.0
+    private val playwright = Playwright.create()
+    private var browser: Browser? = null
 
-    override fun authenticate(channel: String): Result<String> {
-        val playwright = Playwright.create()
+    private companion object {
+        const val LOGIN_URL = "https://moodle.scnu.edu.cn/my/"
+        const val LOGIN_TIMEOUT_MS = 300_000.0
+    }
+
+    override fun authenticate(): Result<String> {
         return try {
-            val browser = playwright.chromium().launch(
+            browser = playwright.chromium().launch(
                 BrowserType.LaunchOptions().apply {
-                    this.channel = channel
+                    this.channel = this@LiruAuthenticator.channel
                     headless = false
                 }
             )
             try {
-                val context = browser.newContext()
+                val context = browser!!.newContext()
                 val page = context.newPage()
 
                 page.navigate(LOGIN_URL)
@@ -30,16 +34,19 @@ object LiruAuthenticator : Authenticator {
 
                 Result.success(context.storageState())
             } finally {
-                runCatching { browser.close() }
+                runCatching { browser?.close() }
             }
         } catch (e: TimeoutError) {
             Result.failure(SessionException.LoginTimeoutException())
         } catch (e: TargetClosedError) {
             Result.failure(SessionException.LoginCanceledException())
         } catch (e: Exception) {
-            Result.failure(SessionException.UnknownPlaywrightException(cause = e))
-        } finally {
-            runCatching { playwright.close() }
+            Result.failure(e)
         }
+    }
+
+    override fun close() {
+        runCatching { browser?.close() }
+        runCatching { playwright.close() }
     }
 }

@@ -1,5 +1,5 @@
 package infrastructure.session
 
-fun interface Authenticator {
-    fun authenticate(channel: String): Result<String>
+interface Authenticator : AutoCloseable {
+    fun authenticate(): Result<String>
 }

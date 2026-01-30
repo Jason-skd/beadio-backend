@@ -12,7 +12,7 @@ class AuthenticatorContractTest {
         val storageState = """{"cookies":[],"origins":[]}"""
         val authenticator = FakeAuthenticator(result = Result.success(storageState))
 
-        val result = authenticator.authenticate("chrome")
+        val result = authenticator.authenticate()
 
         assertTrue(result.isSuccess)
         assertEquals(storageState, result.getOrNull())
@@ -28,7 +28,7 @@ class AuthenticatorContractTest {
             result = Result.failure(LoginTimeoutException())
         )
 
-        val result = authenticator.authenticate("chrome")
+        val result = authenticator.authenticate()
 
         assertTrue(result.isFailure)
         assertIs<LoginTimeoutException>(result.exceptionOrNull())
@@ -40,24 +40,10 @@ class AuthenticatorContractTest {
             result = Result.failure(LoginCanceledException())
         )
 
-        val result = authenticator.authenticate("chrome")
+        val result = authenticator.authenticate()
 
         assertTrue(result.isFailure)
         assertIs<LoginCanceledException>(result.exceptionOrNull())
-    }
-
-    @Test
-    fun `authenticate returns failure with UnknownPlaywrightException on unexpected error`() {
-        val cause = RuntimeException("browser crashed")
-        val authenticator = FakeAuthenticator(
-            result = Result.failure(UnknownPlaywrightException(cause = cause))
-        )
-
-        val result = authenticator.authenticate("chrome")
-
-        assertTrue(result.isFailure)
-        val exception = assertIs<UnknownPlaywrightException>(result.exceptionOrNull())
-        assertSame(cause, exception.cause)
     }
 
     // endregion
@@ -66,5 +52,7 @@ class AuthenticatorContractTest {
 private class FakeAuthenticator(
     private val result: Result<String>
 ) : Authenticator {
-    override fun authenticate(channel: String): Result<String> = result
+    override fun authenticate(): Result<String> = result
+
+    override fun close() {}
 }

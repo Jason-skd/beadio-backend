@@ -2,7 +2,6 @@ package infrastructure.session
 
 import com.microsoft.playwright.Page
 import infrastructure.session.SessionException.AuthenticationFailedException
-import infrastructure.session.SessionException.UnknownPlaywrightException
 import kotlinx.coroutines.*
 import java.lang.reflect.Proxy
 import kotlin.test.*
@@ -40,18 +39,6 @@ class SessionHostContractTest {
         assertIs<AuthenticationFailedException>(result.exceptionOrNull())
     }
 
-    @Test
-    fun `isAuthenticated returns failure with UnknownPlaywrightException on unexpected error`() {
-        val cause = RuntimeException("browser crashed")
-        sessionHost = FakeSessionHost(unexpectedError = cause)
-
-        val result = sessionHost.isAuthenticated()
-
-        assertTrue(result.isFailure)
-        val exception = assertIs<UnknownPlaywrightException>(result.exceptionOrNull())
-        assertSame(cause, exception.cause)
-    }
-
     // endregion
 
     // region newPage
@@ -62,16 +49,6 @@ class SessionHostContractTest {
 
         assertTrue(result.isSuccess)
         assertNotNull(result.getOrNull())
-    }
-
-    @Test
-    fun `newPage returns failure with SessionException when navigation fails`() {
-        sessionHost = FakeSessionHost(navigationError = RuntimeException("timeout"))
-
-        val result = sessionHost.newPage("https://example.com")
-
-        assertTrue(result.isFailure)
-        assertIs<UnknownPlaywrightException>(result.exceptionOrNull())
     }
 
     // endregion
@@ -135,8 +112,6 @@ class SessionHostContractTest {
 
 private class FakeSessionHost(
     private val authenticated: Boolean = true,
-    private val unexpectedError: Throwable? = null,
-    private val navigationError: Throwable? = null,
 ) : SessionHost {
 
     override val dispatcher: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(1)
@@ -147,16 +122,10 @@ private class FakeSessionHost(
         private set
 
     override fun newPage(url: String): Result<Page> {
-        if (navigationError != null) {
-            return Result.failure(UnknownPlaywrightException(cause = navigationError))
-        }
         return Result.success(stubPage())
     }
 
     override fun isAuthenticated(): Result<Unit> {
-        if (unexpectedError != null) {
-            return Result.failure(UnknownPlaywrightException(cause = unexpectedError))
-        }
         return if (authenticated) {
             Result.success(Unit)
         } else {

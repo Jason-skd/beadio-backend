@@ -35,7 +35,7 @@ abstract class AbstractSessionHost(
             val page = context.newPage().apply { navigate(url) }
             Result.success(page)
         } catch (e: Exception) {
-            Result.failure(SessionException.UnknownPlaywrightException(cause = e))
+            Result.failure(e)
         }
     }
 

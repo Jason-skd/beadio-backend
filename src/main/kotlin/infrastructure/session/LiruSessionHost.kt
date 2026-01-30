@@ -22,7 +22,7 @@ class LiruSessionHost(
         } catch (_: TimeoutError) {
             Result.failure(SessionException.AuthenticationFailedException())
         } catch (e: Exception) {
-            Result.failure(SessionException.UnknownPlaywrightException(cause = e))
+            Result.failure(e)
         }
     }
 }
