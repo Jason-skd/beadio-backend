@@ -10,21 +10,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Build & Development Commands
 
-```bash
-# Run the application
-./gradlew run
-
-# Run tests
-./gradlew test
-
-# Build fat JAR
-./gradlew buildFatJar
-
-# Build everything
-./gradlew build
-```
-
-**Tech Stack**: Kotlin 21, Ktor, Playwright, Koin (DI), kotlinx.serialization, kotlin-logging
+**Tech Stack**: Kotlin 2.3, Ktor 3.1, Playwright 1.58, Koin 4.0, kotlinx.serialization, kotlin-logging
 
 ## Architecture Layers
 
@@ -33,7 +19,7 @@ The project follows strict layered architecture (DevDoc Section 2):
 ```
 api (Ktor routes + DTOs)
   ↓
-service (business logic, logging, screenshots)
+service (business logic, state machines, logging, screenshots)
   ↓
 infrastructure (SessionHost, Authenticator, Fetchers, Persistent)
   ↓
@@ -52,46 +38,72 @@ domain (Plan, Course, Video, SupportedSite, Config)
 ```
 src/main/kotlin/
 ├── domain/
-│   ├── Plan.kt                      # Top-level plan entity
-│   ├── Course.kt                    # Course entity
-│   └── Video.kt                     # Video entity
-├── infrastructure/session/
-│   ├── SessionHost.kt               # Interface with CoroutineDispatcher
-│   ├── AbstractSessionHost.kt       # Template implementation
-│   ├── LiruSessionHost.kt          # Liru-specific implementation
-│   ├── Authenticator.kt            # Auth interface
-│   ├── LiruAuthenticator.kt        # Liru auth with popup browser
-│   ├── BrowserConfig.kt            # Browser config (headless, channel)
-│   └── SessionException.kt         # Session error hierarchy
+│   ├── Plan.kt, Course.kt, Video.kt
+│   └── SupportedSite.kt             # Sealed class with factory methods + serializer
+├── infrastructure/
+│   ├── session/
+│   │   ├── SessionHost.kt           # Interface with CoroutineDispatcher
+│   │   ├── AbstractSessionHost.kt   # Template implementation
+│   │   ├── LiruSessionHost.kt       # Liru-specific (checks "我的课程")
+│   │   ├── Authenticator.kt         # Auth interface → Result<String>
+│   │   ├── LiruAuthenticator.kt     # Non-headless, 5-min timeout
+│   │   ├── BrowserConfig.kt         # headless + channel
+│   │   └── SessionException.kt      # Sealed hierarchy with LogLevel
+│   └── persistent/
+│       ├── Persistent.kt            # Generic CRUD interface
+│       ├── JsonPersistent.kt        # JSON file persistence
+│       ├── TokenRepository.kt       # Token-specific interface
+│       └── JsonTokenRepository.kt   # data/tokens/{siteName}.json
+├── service/session/
+│   ├── SessionState.kt              # Sealed: Idle→CheckingToken→Ready/Failed
+│   ├── SessionStateMachine.kt       # Interface: state: StateFlow
+│   ├── SessionStateMachineImpl.kt   # Full state machine implementation
+│   ├── SessionStateMachineFactory.kt # fun interface for DI
+│   ├── SessionsManager.kt           # Interface: create/getState/retry/getSessionHost
+│   ├── SessionsManagerImpl.kt       # ConcurrentHashMap-based manager
+│   └── SessionManagerException.kt   # Sealed hierarchy (AlreadyExists/NotFound/NotReady)
+├── di/
+│   └── SessionModule.kt             # Koin module for session components
 └── util/
-    ├── logger/                      # Error handling (DevDoc 8)
-    │   ├── CustomException.kt       # Base exception with LogLevel
-    │   ├── LogLevel.kt              # DEBUG/INFO/WARN/ERROR
-    │   └── log.kt                   # KLogger.log(CustomException)
-    └── deformatDuration/
-        └── DeformatDuration.kt      # "HH:MM:SS" → seconds parser
+    ├── logger/                      # CustomException + LogLevel + log()
+    └── deformatDuration/            # "HH:MM:SS" → seconds parser
 ```
 
 **⏳ To Implement**:
 ```
 domain/
-├── SupportedSite.kt                 # sealed class (currently: Liru)
 └── Config.kt                        # browserChannel + lastPlanName
 
 infrastructure/
 ├── videoFetcher/                    # CourseFetcher, VideoFetcher
-├── videoInvestigator/              # VideoInvestigator, VideoData
-└── persistence/                     # Persistent<T>, JsonPersistent<T>
+└── videoInvestigator/               # VideoInvestigator, VideoData
 
-service/                             # Business logic layer
-├── SessionService.kt                # Session creation/management
+service/
 ├── PlanService.kt                   # Plan create/resume
 └── ExecutionService.kt              # Video playback/progress tracking
 
-api/                                 # RESTful API layer
+api/
 ├── dto/                             # SessionDto, PlanDto (sealed classes)
 └── routes/                          # SessionRoutes, PlanRoutes
 ```
+
+## Testing
+
+Tests use **Fake implementations** to demonstrate interface contracts (TDD approach):
+
+```
+src/test/kotlin/
+├── domain/
+│   └── SupportedSiteTest.kt         # Serialization, factory methods
+├── infrastructure/session/
+│   ├── SessionHostContractTest.kt   # Dispatcher serialization, close idempotency
+│   └── AuthenticatorContractTest.kt # Success/timeout/cancel scenarios
+└── service/session/
+    ├── SessionStateMachineContractTest.kt  # State transitions
+    └── SessionsManagerContractTest.kt      # CRUD, concurrent access, state queries
+```
+
+Run specific test: `./gradlew test --tests "*SessionStateMachine*"`
 
 ## Domain Model Details (DevDoc Section 3)
 
