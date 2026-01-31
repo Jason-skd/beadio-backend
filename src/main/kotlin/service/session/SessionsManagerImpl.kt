@@ -18,11 +18,9 @@ class SessionsManagerImpl(
 
         return if (existing != null) {
             newMachine.close()
-            logger.debug { "Session already exists for site: ${site.name}" }
             Result.failure(SessionManagerException.SessionAlreadyExistsException(site))
         } else {
             newMachine.start()
-            logger.info { "Session created for site: ${site.name}" }
             Result.success(Unit)
         }
     }

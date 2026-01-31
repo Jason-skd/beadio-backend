@@ -6,10 +6,9 @@ import service.session.SessionManagerException
 @Serializable
 data class SessionExceptionResponse(
     override val message: String,
-    override val exceptionType: ExceptionType
+    override val exceptionType: SessionExceptionType
 ) : ExceptionResponse<Unit> {
-    override val data: Unit?
-        get() = null
+    override val data: Unit? get() = null
 
     companion object {
         fun from(ex: SessionManagerException): SessionExceptionResponse {

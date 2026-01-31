@@ -1,7 +1,7 @@
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.serialization)
-    alias(libs.plugins.ktor)
+    application
 }
 
 group = "com.github.jasonskd.beadio_backend"
@@ -9,12 +9,8 @@ version = "0.0.1"
 
 application {
     mainClass.set("io.ktor.server.netty.EngineMain")
-}
 
-ktor {
-    fatJar {
-        archiveFileName.set("beadio-backend.jar")
-    }
+    applicationDefaultJvmArgs = listOf("-Dio.ktor.development=false")
 }
 
 kotlin {

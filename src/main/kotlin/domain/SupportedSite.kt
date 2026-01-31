@@ -39,7 +39,6 @@ sealed class SupportedSite {
             all.associateBy { it.name.lowercase() }
 
         fun fromName(name: String): SupportedSite? = nameMap[name.lowercase()]
-
         fun entries(): List<SupportedSite> = all
     }
 }

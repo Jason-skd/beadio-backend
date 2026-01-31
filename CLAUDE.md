@@ -39,7 +39,7 @@ domain (Plan, Course, Video, SupportedSite, Config)
 src/main/kotlin/
 ├── domain/
 │   ├── Plan.kt, Course.kt, Video.kt
-│   └── SupportedSite.kt             # Sealed class with factory methods + serializer
+│   └── SupportedSite.kt             # Sealed class; fromName() returns Result<SupportedSite>
 ├── infrastructure/
 │   ├── session/
 │   │   ├── SessionHost.kt           # Interface with CoroutineDispatcher
@@ -68,7 +68,12 @@ src/main/kotlin/
 │   ├── ExceptionType.kt             # Marker interface for exception types
 │   ├── SessionGeneralResponse.kt    # Sealed: Ready/Processing/Failed + from(SessionState)
 │   ├── SessionExceptionResponse.kt  # Maps SessionManagerException → DTO
-│   └── SessionExceptionType.kt      # Enum: ALREADY_EXISTS/NOT_FOUND/NOT_READY
+│   ├── SessionExceptionType.kt      # Enum: ALREADY_EXISTS/NOT_FOUND/NOT_READY
+│   ├── SessionRouteException.kt     # API layer: UnsupportedSiteException
+│   ├── SessionRouteExceptionResponse.kt  # Maps SessionRouteException → DTO
+│   ├── SessionRouteExceptionType.kt # Enum: UNSUPPORTED_SITE
+│   └── routes/
+│       └── SessionRoutes.kt         # Session API endpoints (POST/GET/DELETE)
 ├── di/
 │   └── SessionModule.kt             # Koin module for session components
 └── util/
@@ -92,7 +97,8 @@ service/
 api/
 ├── PlanGeneralResponse.kt           # Plan-related DTOs (sealed class)
 ├── PlanExceptionResponse.kt         # Plan exception mapping
-└── routes/                          # SessionRoutes, PlanRoutes
+└── routes/
+    └── PlanRoutes.kt                # Plan API endpoints
 ```
 
 ## Testing
@@ -102,13 +108,15 @@ Tests use **Fake implementations** to demonstrate interface contracts (TDD appro
 ```
 src/test/kotlin/
 ├── domain/
-│   └── SupportedSiteTest.kt         # Serialization, factory methods
+│   └── SupportedSiteTest.kt         # fromName() returns Result; serialization
 ├── infrastructure/session/
 │   ├── SessionHostContractTest.kt   # Dispatcher serialization, close idempotency
 │   └── AuthenticatorContractTest.kt # Success/timeout/cancel scenarios
-└── service/session/
-    ├── SessionStateMachineContractTest.kt  # State transitions
-    └── SessionsManagerContractTest.kt      # CRUD, concurrent access, state queries
+├── service/session/
+│   ├── SessionStateMachineContractTest.kt  # State transitions
+│   └── SessionsManagerContractTest.kt      # CRUD, concurrent access, state queries
+└── api/routes/
+    └── SessionRoutesContractTest.kt # HTTP status codes, response DTOs, error handling
 ```
 
 Run specific test: `./gradlew test --tests "*SessionStateMachine*"`
@@ -134,7 +142,7 @@ SessionExceptionType                  # Enum implements ExceptionType
 
 ## Exception & Logging System (DevDoc Section 8)
 
-**Two-tier sealed exception hierarchy** with self-describing log levels:
+**Three-tier sealed exception hierarchy** with self-describing log levels:
 
 ```
 CustomException (abstract)            # message + logLevel + displayName
@@ -144,10 +152,12 @@ CustomException (abstract)            # message + logLevel + displayName
   │   ├─ LoginTimeoutException           (WARN)
   │   ├─ TokenNotFoundException          (DEBUG)
   │   └─ TokenReadException              (WARN)
-  └─ SessionManagerException (sealed) # Service layer: session CRUD errors
-      ├─ SessionAlreadyExistsException   (WARN)
-      ├─ SessionNotFoundException        (DEBUG)
-      └─ SessionNotReadyException        (DEBUG)
+  ├─ SessionManagerException (sealed) # Service layer: session CRUD errors
+  │   ├─ SessionAlreadyExistsException   (WARN)
+  │   ├─ SessionNotFoundException        (DEBUG)
+  │   └─ SessionNotReadyException        (DEBUG)
+  └─ SessionRouteException (sealed)   # API layer: route parameter validation
+      └─ UnsupportedSiteException        (DEBUG)
 ```
 
 **Key patterns**:
@@ -161,6 +171,7 @@ CustomException (abstract)            # message + logLevel + displayName
 ```
 SessionException.displayName → SessionState.Failed.displayName → SessionGeneralResponse.from() → API
 SessionManagerException.displayName → SessionExceptionResponse.from() → API
+SessionRouteException.displayName → SessionRouteExceptionResponse.from() → API
 ```
 
 **State machine error handling pattern**:

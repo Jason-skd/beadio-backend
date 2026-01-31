@@ -14,6 +14,7 @@ sealed class SessionManagerException(override val message: String, cause: Throwa
         override val message: String = "Session already exists for site: ${site.name}"
     ) : SessionManagerException(message) {
         override val logLevel: LogLevel = LogLevel.WARN
+        override val displayName: String = "session已存在: ${site.displayName}"
         override val errorType = SessionExceptionType.SESSION_ALREADY_EXISTS
     }
 
@@ -22,6 +23,7 @@ sealed class SessionManagerException(override val message: String, cause: Throwa
         override val message: String = "Session not found for site: ${site.name}"
     ) : SessionManagerException(message) {
         override val logLevel: LogLevel = LogLevel.DEBUG
+        override val displayName: String = "session不存在: ${site.displayName}"
         override val errorType = SessionExceptionType.SESSION_NOT_FOUND
     }
 
@@ -31,6 +33,7 @@ sealed class SessionManagerException(override val message: String, cause: Throwa
         override val message: String = "Session not ready for site: ${site.name}, current state: $currentState"
     ) : SessionManagerException(message) {
         override val logLevel: LogLevel = LogLevel.DEBUG
+        override val displayName: String = "session未就绪: ${site.displayName} (当前状态: $currentState)"
         override val errorType = SessionExceptionType.SESSION_NOT_READY
     }
 }
