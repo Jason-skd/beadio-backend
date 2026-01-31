@@ -107,6 +107,10 @@ class SessionStateMachineImpl(
         )
     }
 
+    /**
+     * 进行状态转移
+     * 根据目标状态自动记录日志, 如果是Failed会额外记录
+     */
     private fun transitionTo(newState: SessionState){
         val current = _state.value
         logger.debug { "State transition: $current -> $newState" }

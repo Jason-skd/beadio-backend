@@ -62,6 +62,13 @@ src/main/kotlin/
 │   ├── SessionsManager.kt           # Interface: create/getState/retry/getSessionHost
 │   ├── SessionsManagerImpl.kt       # ConcurrentHashMap-based manager
 │   └── SessionManagerException.kt   # Sealed hierarchy (AlreadyExists/NotFound/NotReady)
+├── api/
+│   ├── GeneralResponse.kt           # Base sealed interface: message + data
+│   ├── ExceptionResponse.kt         # Extends GeneralResponse with exceptionType
+│   ├── ExceptionType.kt             # Marker interface for exception types
+│   ├── SessionGeneralResponse.kt    # Sealed: Ready/Processing/Failed + from(SessionState)
+│   ├── SessionExceptionResponse.kt  # Maps SessionManagerException → DTO
+│   └── SessionExceptionType.kt      # Enum: ALREADY_EXISTS/NOT_FOUND/NOT_READY
 ├── di/
 │   └── SessionModule.kt             # Koin module for session components
 └── util/
@@ -83,7 +90,8 @@ service/
 └── ExecutionService.kt              # Video playback/progress tracking
 
 api/
-├── dto/                             # SessionDto, PlanDto (sealed classes)
+├── PlanGeneralResponse.kt           # Plan-related DTOs (sealed class)
+├── PlanExceptionResponse.kt         # Plan exception mapping
 └── routes/                          # SessionRoutes, PlanRoutes
 ```
 
@@ -104,6 +112,61 @@ src/test/kotlin/
 ```
 
 Run specific test: `./gradlew test --tests "*SessionStateMachine*"`
+
+## API Layer Design (DevDoc Section 6)
+
+**Per-module sealed class pattern** for DTOs:
+
+```
+GeneralResponse<T>                    # Base: message + data
+  └─ ExceptionResponse<T>             # Adds exceptionType: ExceptionType
+
+SessionGeneralResponse                # Sealed: Ready | Processing | Failed
+SessionExceptionResponse              # Maps SessionManagerException → DTO
+SessionExceptionType                  # Enum implements ExceptionType
+```
+
+**Key patterns**:
+- Each module (Session, Plan) has its own `*GeneralResponse` sealed class and `*ExceptionResponse`
+- Use `from()` companion factory methods to convert domain objects → DTOs
+- `ExceptionType` marker interface allows per-module exception enums
+- All responses share consistent `message` field
+
+## Exception & Logging System (DevDoc Section 8)
+
+**Two-tier sealed exception hierarchy** with self-describing log levels:
+
+```
+CustomException (abstract)            # message + logLevel + displayName
+  ├─ SessionException (sealed)        # Infrastructure layer: Playwright/auth errors
+  │   ├─ AuthenticationFailedException   (INFO)
+  │   ├─ LoginCanceledException          (WARN)
+  │   ├─ LoginTimeoutException           (WARN)
+  │   ├─ TokenNotFoundException          (DEBUG)
+  │   └─ TokenReadException              (WARN)
+  └─ SessionManagerException (sealed) # Service layer: session CRUD errors
+      ├─ SessionAlreadyExistsException   (WARN)
+      ├─ SessionNotFoundException        (DEBUG)
+      └─ SessionNotReadyException        (DEBUG)
+```
+
+**Key patterns**:
+- Each `CustomException` declares its own `logLevel` — the exception itself knows its severity
+- `KLogger.log(e: CustomException)` extension routes to the correct log method based on `logLevel`; only ERROR includes stack trace
+- `displayName` provides user-facing Chinese text (used by API DTOs and `SessionState.Failed`)
+- Per-layer sealed class: infrastructure exceptions vs service exceptions are separate hierarchies
+- Service layer exceptions carry `errorType: SessionExceptionType` for direct API mapping
+
+**`displayName` flow across layers**:
+```
+SessionException.displayName → SessionState.Failed.displayName → SessionGeneralResponse.from() → API
+SessionManagerException.displayName → SessionExceptionResponse.from() → API
+```
+
+**State machine error handling pattern**:
+- `transitionTo()` automatically logs errors based on `CustomException.logLevel`
+- `getOrTransitionFailed()` and `runOrTransitionFailed()` inline functions eliminate repetitive `getOrElse { transitionTo(Failed); return }` boilerplate
+- See `SessionStateMachineImpl.kt:114-150` for implementation
 
 ## Domain Model Details (DevDoc Section 3)
 

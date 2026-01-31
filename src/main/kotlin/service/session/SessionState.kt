@@ -1,12 +1,42 @@
 package service.session
 
+import infrastructure.session.SessionException
 import infrastructure.session.SessionHost
 
 sealed class SessionState {
-    data object Idle : SessionState()
-    data object CheckingToken : SessionState()
-    data object ValidatingSession : SessionState()
-    data object Authenticating : SessionState()
-    data class Ready(val sessionHost: SessionHost) : SessionState()
-    data class Failed(val error: Throwable? = null) : SessionState()
+    abstract val displayName: String
+
+    data object Idle : SessionState() {
+        override val displayName: String
+            get() = "初始化Session链接中...🀄️"
+    }
+
+    data object CheckingToken : SessionState() {
+        override val displayName: String
+            get() = "检查本地登录令牌中...🔍"
+    }
+
+    data object ValidatingSession : SessionState() {
+        override val displayName: String
+            get() = "验证登录状态中...🔐"
+    }
+
+    data object Authenticating : SessionState() {
+        override val displayName: String
+            get() = "请在打开的浏览器中完成登录...📌"
+    }
+
+    data class Ready(val sessionHost: SessionHost) : SessionState() {
+        override val displayName: String
+            get() = "Session已准备就绪!🎉"
+    }
+
+    data class Failed(val error: Throwable? = null) : SessionState() {
+        override val displayName: String
+            get() = when (error) {
+                null -> "未知错误!"
+                is SessionException -> error.displayName
+                else -> error.message ?: "未知错误!"
+            }
+    }
 }
