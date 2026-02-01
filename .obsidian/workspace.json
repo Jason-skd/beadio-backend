@@ -41,12 +41,12 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "DevDoc.md",
+                "file": "reference/PlanCreator-Design.md",
                 "mode": "source",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "DevDoc"
+              "title": "PlanCreator-Design"
             }
           }
         ],
@@ -214,24 +214,25 @@
   },
   "active": "289dacbe8788e2e2",
   "lastOpenFiles": [
-    "build/classes/kotlin/main/com/github/jasonskd/api/routes/SessionRoutesKt$requireSupportedSite$logger$1.class",
-    "build/test-results/test/binary/in-progress-results-generic17853511706421611139.bin",
-    "build/test-results/test/binary/in-progress-results-generic10683435623549823612.bin",
-    "build/kotlin/compileTestKotlin/cacheable/caches-jvm/lookups/lookups.tab.values",
-    "build/kotlin/compileTestKotlin/cacheable/caches-jvm/lookups/lookups.tab.values.s",
-    "build/kotlin/compileTestKotlin/cacheable/caches-jvm/jvm/kotlin/proto.tab.values",
-    "build/kotlin/compileTestKotlin/cacheable/caches-jvm/jvm/kotlin/proto.tab.values.s",
+    "build/test-results/test/TEST-api.routes.SessionRoutesContractTest.xml",
+    "build/test-results/test/TEST-infrastructure.session.SessionHostContractTest.xml",
+    "build/test-results/test/TEST-service.session.SessionStateMachineContractTest.xml",
+    "build/test-results/test/TEST-infrastructure.session.AuthenticatorContractTest.xml",
+    "build/test-results/test/TEST-service.session.SessionsManagerContractTest.xml",
+    "build/test-results/test/TEST-domain.SupportedSiteTest.xml",
     "build/reports/tests/test/api.routes.SessionRoutesContractTest/POST-sessions_siteName_retry-returns-404-when-session-not-found.html",
     "build/reports/tests/test/api.routes.SessionRoutesContractTest/POST-sessions_siteName_retry-returns-200-with-Idle-state-when-retry-succeeds.html",
     "build/reports/tests/test/api.routes.SessionRoutesContractTest/POST-sessions_siteName-is-case-insensitive.html",
     "build/reports/tests/test/api.routes.SessionRoutesContractTest/DELETE-sessions-returns-200.html",
+    "build/reports/tests/test/api.routes.SessionRoutesContractTest/GET-sessions_siteName-returns-Ready-response-when-state-is-Ready.html",
+    "reference/tdd/Fetcher.gwt.md",
+    "DevDoc.md",
     "reference/tdd/SupportedSite.gwt.md",
     "reference/tdd/SessionRoutes.gwt.md",
     "reference/tdd/SessionsManager.gwt.md",
     "reference/tdd/SupportedSite_GWT.md",
     "CLAUDE.md",
     "reference/README.md",
-    "DevDoc.md",
     "README.md"
   ]
 }
