@@ -84,7 +84,8 @@ class VideoFetcherContractTest {
 private class FakeVideoFetcher(
     private val result: Result<List<Video>>
 ) : VideoFetcher {
-    override suspend fun fetch(coursePage: com.microsoft.playwright.Page, courseName: String): Result<List<Video>> = result
+    override suspend fun fetch(coursePage: com.microsoft.playwright.Page, courseName: String): Result<List<Video>> =
+        result
 }
 
 private val STUB_PAGE: com.microsoft.playwright.Page = java.lang.reflect.Proxy.newProxyInstance(

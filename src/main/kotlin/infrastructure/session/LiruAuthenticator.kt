@@ -37,9 +37,9 @@ class LiruAuthenticator(private val channel: String) : Authenticator {
                 runCatching { browser?.close() }
             }
         } catch (e: TimeoutError) {
-            Result.failure(SessionException.LoginTimeoutException())
+            Result.failure(SessionCreatingException.LoginTimeoutException())
         } catch (e: TargetClosedError) {
-            Result.failure(SessionException.LoginCanceledException())
+            Result.failure(SessionCreatingException.LoginCanceledException())
         } catch (e: Exception) {
             Result.failure(e)
         }

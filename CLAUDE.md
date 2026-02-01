@@ -2,6 +2,10 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+NEVER TRY TO MODIFY "git" REPOSITORY!! SUCH AS COMMIT OR REVERT
+
+you can read its history, however
+
 ## Project Overview
 
 **beadio_backend** is a Kotlin/Ktor application that automates watching online course videos. It uses Playwright for browser automation and follows a layered architecture (Domain → Infrastructure → Service → API).
@@ -11,6 +15,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Build & Development Commands
 
 **Tech Stack**: Kotlin 2.3, Ktor 3.1, Playwright 1.58, Koin 4.0, kotlinx.serialization, kotlin-logging
+
+```bash
+./gradlew run                              # Run the server (port 8080)
+./gradlew test                             # Run all tests
+./gradlew test --tests "*SessionStateMachine*"  # Run specific test pattern
+./gradlew buildFatJar                      # Create executable JAR
+./gradlew buildImage                       # Build Docker image
+```
 
 ## Architecture Layers
 
@@ -48,20 +60,33 @@ src/main/kotlin/
 │   │   ├── Authenticator.kt         # Auth interface → Result<String>
 │   │   ├── LiruAuthenticator.kt     # Non-headless, 5-min timeout
 │   │   ├── BrowserConfig.kt         # headless + channel
-│   │   └── SessionException.kt      # Sealed hierarchy with LogLevel
+│   │   ├── SessionCreatingException.kt  # Sealed: auth/token errors
+│   │   └── SessionRunningException.kt   # Sealed: runtime errors
+│   ├── fetcher/
+│   │   ├── CourseFetcher.kt         # fun interface: fetch(Page) → Result<List<FetchedCourse>>
+│   │   ├── VideoFetcher.kt          # fun interface: fetch(Page) → Result<List<Video>>
+│   │   ├── FetchedCourse.kt         # data class: name, url
+│   │   ├── FetcherException.kt      # Sealed: CourseFetchFailed, VideoFetchFailed
+│   │   ├── LiruCourseFetcher.kt     # Scrapes "我的课程" dropdown
+│   │   └── LiruVideoFetcher.kt      # Scrapes course index sidebar for .mp4 links
 │   └── persistent/
 │       ├── Persistent.kt            # Generic CRUD interface
 │       ├── JsonPersistent.kt        # JSON file persistence
 │       ├── TokenRepository.kt       # Token-specific interface
 │       └── JsonTokenRepository.kt   # data/tokens/{siteName}.json
-├── service/session/
-│   ├── SessionState.kt              # Sealed: Idle→CheckingToken→Ready/Failed
-│   ├── SessionStateMachine.kt       # Interface: state: StateFlow
-│   ├── SessionStateMachineImpl.kt   # Full state machine implementation
-│   ├── SessionStateMachineFactory.kt # fun interface for DI
-│   ├── SessionsManager.kt           # Interface: create/getState/retry/getSessionHost
-│   ├── SessionsManagerImpl.kt       # ConcurrentHashMap-based manager
-│   └── SessionManagerException.kt   # Sealed hierarchy (AlreadyExists/NotFound/NotReady)
+├── service/
+│   ├── session/
+│   │   ├── SessionState.kt              # Sealed: Idle→CheckingToken→Ready/Failed
+│   │   ├── SessionStateMachine.kt       # Interface: state: StateFlow
+│   │   ├── SessionStateMachineImpl.kt   # Full state machine implementation
+│   │   ├── SessionsManager.kt           # Interface: create/getState/retry/getSessionHost
+│   │   ├── SessionsManagerImpl.kt       # ConcurrentHashMap-based manager
+│   │   └── SessionManagerException.kt   # Sealed hierarchy (AlreadyExists/NotFound/NotReady)
+│   └── plan/
+│       ├── SitePlanCreationState.kt     # Sealed: Idle→FetchingCourses→CoursesReady→FetchingVideos→VideosReady/Failed
+│       ├── SitePlanCreator.kt           # Interface: fetchCourses(), fetchVideos(indices), state
+│       ├── SitePlanCreatorImpl.kt       # State machine implementation
+│       └── SitePlanCreationException.kt # Sealed: CourseFetchFailed, VideoFetchFailed, InvalidState
 ├── api/
 │   ├── GeneralResponse.kt           # Base sealed interface: message + data
 │   ├── ExceptionResponse.kt         # Extends GeneralResponse with exceptionType
@@ -73,7 +98,7 @@ src/main/kotlin/
 │   ├── SessionRouteExceptionResponse.kt  # Maps SessionRouteException → DTO
 │   ├── SessionRouteExceptionType.kt # Enum: UNSUPPORTED_SITE
 │   └── routes/
-│       └── SessionRoutes.kt         # Session API endpoints (POST/GET/DELETE)
+│       └── SessionRoutes.kt         # Session API endpoints (POST/GET/PUT)
 ├── di/
 │   └── SessionModule.kt             # Koin module for session components
 └── util/
@@ -87,11 +112,10 @@ domain/
 └── Config.kt                        # browserChannel + lastPlanName
 
 infrastructure/
-├── videoFetcher/                    # CourseFetcher, VideoFetcher
 └── videoInvestigator/               # VideoInvestigator, VideoData
 
 service/
-├── PlanService.kt                   # Plan create/resume
+├── PlanCreationManager.kt           # Multi-site coordinator
 └── ExecutionService.kt              # Video playback/progress tracking
 
 api/
@@ -108,18 +132,23 @@ Tests use **Fake implementations** to demonstrate interface contracts (TDD appro
 ```
 src/test/kotlin/
 ├── domain/
-│   └── SupportedSiteTest.kt         # fromName() returns Result; serialization
-├── infrastructure/session/
-│   ├── SessionHostContractTest.kt   # Dispatcher serialization, close idempotency
-│   └── AuthenticatorContractTest.kt # Success/timeout/cancel scenarios
-├── service/session/
-│   ├── SessionStateMachineContractTest.kt  # State transitions
-│   └── SessionsManagerContractTest.kt      # CRUD, concurrent access, state queries
+│   └── SupportedSiteTest.kt              # fromName() returns Result; serialization
+├── infrastructure/
+│   ├── session/
+│   │   ├── SessionHostContractTest.kt    # Dispatcher serialization, close idempotency
+│   │   └── AuthenticatorContractTest.kt  # Success/timeout/cancel scenarios
+│   └── fetcher/
+│       ├── CourseFetcherContractTest.kt  # Fetching logic
+│       └── VideoFetcherContractTest.kt   # Video extraction
+├── service/
+│   ├── session/
+│   │   ├── SessionStateMachineContractTest.kt  # State transitions
+│   │   └── SessionsManagerContractTest.kt      # CRUD, concurrent access
+│   └── plan/
+│       └── SitePlanCreatorContractTest.kt      # Plan creation state machine
 └── api/routes/
-    └── SessionRoutesContractTest.kt # HTTP status codes, response DTOs, error handling
+    └── SessionRoutesContractTest.kt      # HTTP status codes, response DTOs
 ```
-
-Run specific test: `./gradlew test --tests "*SessionStateMachine*"`
 
 ## API Layer Design (DevDoc Section 6)
 
@@ -142,22 +171,30 @@ SessionExceptionType                  # Enum implements ExceptionType
 
 ## Exception & Logging System (DevDoc Section 8)
 
-**Three-tier sealed exception hierarchy** with self-describing log levels:
+**Sealed exception hierarchies** with self-describing log levels:
 
 ```
-CustomException (abstract)            # message + logLevel + displayName
-  ├─ SessionException (sealed)        # Infrastructure layer: Playwright/auth errors
-  │   ├─ AuthenticationFailedException   (INFO)
-  │   ├─ LoginCanceledException          (WARN)
-  │   ├─ LoginTimeoutException           (WARN)
-  │   ├─ TokenNotFoundException          (DEBUG)
-  │   └─ TokenReadException              (WARN)
-  ├─ SessionManagerException (sealed) # Service layer: session CRUD errors
-  │   ├─ SessionAlreadyExistsException   (WARN)
-  │   ├─ SessionNotFoundException        (DEBUG)
-  │   └─ SessionNotReadyException        (DEBUG)
-  └─ SessionRouteException (sealed)   # API layer: route parameter validation
-      └─ UnsupportedSiteException        (DEBUG)
+CustomException (abstract)                # message + logLevel + displayName
+  ├─ SessionCreatingException (sealed)    # Infrastructure: auth/token errors
+  │   ├─ AuthenticationFailedException       (INFO)
+  │   ├─ LoginCanceledException              (WARN)
+  │   ├─ LoginTimeoutException               (WARN)
+  │   ├─ TokenNotFoundException              (DEBUG)
+  │   └─ TokenReadException                  (WARN)
+  ├─ SessionRunningException (sealed)     # Infrastructure: runtime errors
+  ├─ FetcherException (sealed)            # Infrastructure: scraping errors
+  │   ├─ CourseFetchFailedException          (WARN)
+  │   └─ VideoFetchFailedException           (WARN)
+  ├─ SessionManagerException (sealed)     # Service: session CRUD errors
+  │   ├─ SessionAlreadyExistsException       (WARN)
+  │   ├─ SessionNotFoundException            (DEBUG)
+  │   └─ SessionNotReadyException            (DEBUG)
+  ├─ SitePlanCreationException (sealed)   # Service: plan creation errors
+  │   ├─ CourseFetchFailed                   (WARN)
+  │   ├─ VideoFetchFailed                    (WARN)
+  │   └─ InvalidStateException               (WARN)
+  └─ SessionRouteException (sealed)       # API: route parameter validation
+      └─ UnsupportedSiteException            (DEBUG)
 ```
 
 **Key patterns**:
@@ -165,11 +202,11 @@ CustomException (abstract)            # message + logLevel + displayName
 - `KLogger.log(e: CustomException)` extension routes to the correct log method based on `logLevel`; only ERROR includes stack trace
 - `displayName` provides user-facing Chinese text (used by API DTOs and `SessionState.Failed`)
 - Per-layer sealed class: infrastructure exceptions vs service exceptions are separate hierarchies
-- Service layer exceptions carry `errorType: SessionExceptionType` for direct API mapping
+- Using `Exception` instead of `Error`, unify style
 
 **`displayName` flow across layers**:
 ```
-SessionException.displayName → SessionState.Failed.displayName → SessionGeneralResponse.from() → API
+SessionCreatingException.displayName → SessionState.Failed.displayName → SessionGeneralResponse.from() → API
 SessionManagerException.displayName → SessionExceptionResponse.from() → API
 SessionRouteException.displayName → SessionRouteExceptionResponse.from() → API
 ```
@@ -177,7 +214,6 @@ SessionRouteException.displayName → SessionRouteExceptionResponse.from() → A
 **State machine error handling pattern**:
 - `transitionTo()` automatically logs errors based on `CustomException.logLevel`
 - `getOrTransitionFailed()` and `runOrTransitionFailed()` inline functions eliminate repetitive `getOrElse { transitionTo(Failed); return }` boilerplate
-- See `SessionStateMachineImpl.kt:114-150` for implementation
 
 ## Domain Model Details (DevDoc Section 3)
 

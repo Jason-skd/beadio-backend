@@ -1,7 +1,11 @@
 package infrastructure.session
 
-import infrastructure.session.SessionException.*
-import kotlin.test.*
+import infrastructure.session.SessionCreatingException.LoginCanceledException
+import infrastructure.session.SessionCreatingException.LoginTimeoutException
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 class AuthenticatorContractTest {
 

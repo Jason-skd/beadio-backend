@@ -1,4 +1,3 @@
 package infrastructure.persistent
 
-interface TokenRepository : Persistent<String> {
-}
+interface TokenRepository : Persistent<String>

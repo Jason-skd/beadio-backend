@@ -1,6 +1,9 @@
 package com.github.jasonskd.api.routes
 
-import com.github.jasonskd.api.*
+import com.github.jasonskd.api.SessionExceptionResponse
+import com.github.jasonskd.api.SessionGeneralResponse
+import com.github.jasonskd.api.SessionRouteException
+import com.github.jasonskd.api.SessionRouteExceptionResponse
 import domain.SupportedSite
 import io.ktor.http.*
 import io.ktor.server.application.*
@@ -91,6 +94,7 @@ private suspend fun handleSessionException(logger: mu.KLogger, call: Application
                 SessionRouteExceptionResponse.from(ex)
             )
         }
+
         is SessionManagerException.SessionAlreadyExistsException -> {
             logger.log(ex)
             call.respond(
@@ -98,6 +102,7 @@ private suspend fun handleSessionException(logger: mu.KLogger, call: Application
                 SessionExceptionResponse.from(ex)
             )
         }
+
         is SessionManagerException.SessionNotFoundException -> {
             logger.log(ex)
             call.respond(
@@ -105,6 +110,7 @@ private suspend fun handleSessionException(logger: mu.KLogger, call: Application
                 SessionExceptionResponse.from(ex)
             )
         }
+
         is SessionManagerException.SessionNotReadyException -> {
             logger.log(ex)
             call.respond(
@@ -112,6 +118,7 @@ private suspend fun handleSessionException(logger: mu.KLogger, call: Application
                 SessionExceptionResponse.from(ex)
             )
         }
+
         else -> throw ex
     }
 }

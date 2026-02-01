@@ -7,7 +7,7 @@ import util.logger.LogLevel
 
 sealed class SessionManagerException(override val message: String, cause: Throwable? = null) :
     CustomException(message, cause) {
-    abstract val errorType: SessionExceptionType
+    abstract val exceptionType: SessionExceptionType
 
     data class SessionAlreadyExistsException(
         val site: SupportedSite,
@@ -15,7 +15,7 @@ sealed class SessionManagerException(override val message: String, cause: Throwa
     ) : SessionManagerException(message) {
         override val logLevel: LogLevel = LogLevel.WARN
         override val displayName: String = "session已存在: ${site.displayName}"
-        override val errorType = SessionExceptionType.SESSION_ALREADY_EXISTS
+        override val exceptionType = SessionExceptionType.SESSION_ALREADY_EXISTS
     }
 
     data class SessionNotFoundException(
@@ -24,7 +24,7 @@ sealed class SessionManagerException(override val message: String, cause: Throwa
     ) : SessionManagerException(message) {
         override val logLevel: LogLevel = LogLevel.DEBUG
         override val displayName: String = "session不存在: ${site.displayName}"
-        override val errorType = SessionExceptionType.SESSION_NOT_FOUND
+        override val exceptionType = SessionExceptionType.SESSION_NOT_FOUND
     }
 
     data class SessionNotReadyException(
@@ -34,6 +34,6 @@ sealed class SessionManagerException(override val message: String, cause: Throwa
     ) : SessionManagerException(message) {
         override val logLevel: LogLevel = LogLevel.DEBUG
         override val displayName: String = "session未就绪: ${site.displayName} (当前状态: $currentState)"
-        override val errorType = SessionExceptionType.SESSION_NOT_READY
+        override val exceptionType = SessionExceptionType.SESSION_NOT_READY
     }
 }

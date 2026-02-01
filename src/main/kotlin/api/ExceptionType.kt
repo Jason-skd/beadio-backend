@@ -1,4 +1,3 @@
 package com.github.jasonskd.api
 
-interface ExceptionType {
-}
+interface ExceptionType

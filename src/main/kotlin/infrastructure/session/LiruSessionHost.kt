@@ -20,7 +20,7 @@ class LiruSessionHost(
             ).waitFor(Locator.WaitForOptions().setTimeout(5_000.0))
             Result.success(Unit)
         } catch (_: TimeoutError) {
-            Result.failure(SessionException.AuthenticationFailedException())
+            Result.failure(SessionCreatingException.AuthenticationFailedException())
         } catch (e: Exception) {
             Result.failure(e)
         }

@@ -1,10 +1,6 @@
 package domain
 
-import infrastructure.session.Authenticator
-import infrastructure.session.BrowserConfig
-import infrastructure.session.LiruAuthenticator
-import infrastructure.session.LiruSessionHost
-import infrastructure.session.SessionHost
+import infrastructure.session.*
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -34,9 +30,10 @@ sealed class SupportedSite {
     }
 
     companion object {
-        private val all: List<SupportedSite> = listOf(Liru)
-        private val nameMap: Map<String, SupportedSite> =
+        private val all: List<SupportedSite> by lazy { listOf(Liru) }
+        private val nameMap: Map<String, SupportedSite> by lazy {
             all.associateBy { it.name.lowercase() }
+        }
 
         fun fromName(name: String): SupportedSite? = nameMap[name.lowercase()]
         fun entries(): List<SupportedSite> = all

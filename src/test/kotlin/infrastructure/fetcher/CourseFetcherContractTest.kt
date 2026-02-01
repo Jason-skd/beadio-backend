@@ -67,7 +67,8 @@ class CourseFetcherContractTest {
 private class FakeCourseFetcher(
     private val result: Result<List<FetchedCourse>>
 ) : CourseFetcher {
-    override suspend fun fetch(page: com.microsoft.playwright.Page, siteName: String): Result<List<FetchedCourse>> = result
+    override suspend fun fetch(page: com.microsoft.playwright.Page, siteName: String): Result<List<FetchedCourse>> =
+        result
 }
 
 private val STUB_PAGE: com.microsoft.playwright.Page = java.lang.reflect.Proxy.newProxyInstance(

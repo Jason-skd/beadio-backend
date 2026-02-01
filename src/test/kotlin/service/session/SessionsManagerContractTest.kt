@@ -14,12 +14,17 @@ import kotlin.test.*
 
 class SessionsManagerContractTest {
 
-    private lateinit var factory: FakeSessionStateMachineFactory
+    private lateinit var createdMachines: ConcurrentHashMap<SupportedSite, ControllableSessionStateMachine>
     private lateinit var manager: FakeSessionsManager
 
     @BeforeTest
     fun setUp() {
-        factory = FakeSessionStateMachineFactory()
+        createdMachines = ConcurrentHashMap()
+        val factory: (SupportedSite) -> SessionStateMachine = { site ->
+            val machine = ControllableSessionStateMachine()
+            createdMachines[site] = machine
+            machine
+        }
         manager = FakeSessionsManager(factory)
     }
 
@@ -38,7 +43,7 @@ class SessionsManagerContractTest {
 
         assertTrue(result.isSuccess)
         assertTrue(manager.contains(site))
-        assertTrue(factory.createdMachines[site]!!.started)
+        assertTrue(createdMachines[site]!!.started)
     }
 
     // endregion
@@ -64,7 +69,7 @@ class SessionsManagerContractTest {
     fun `getState returns state when site exists`() {
         val site = SupportedSite.Liru
         manager.create(site)
-        val machine = factory.createdMachines[site]!!
+        val machine = createdMachines[site]!!
         machine.setState(SessionState.Authenticating)
 
         val result = manager.getState(site)
@@ -95,13 +100,13 @@ class SessionsManagerContractTest {
     fun `retry closes old machine and creates new one`() {
         val site = SupportedSite.Liru
         manager.create(site)
-        val oldMachine = factory.createdMachines[site]!!
+        val oldMachine = createdMachines[site]!!
 
         val result = manager.retry(site)
 
         assertTrue(result.isSuccess)
         assertTrue(oldMachine.closed)
-        val newMachine = factory.createdMachines[site]!!
+        val newMachine = createdMachines[site]!!
         assertNotSame(oldMachine, newMachine)
         assertTrue(newMachine.started)
     }
@@ -129,7 +134,7 @@ class SessionsManagerContractTest {
         val site = SupportedSite.Liru
         val sessionHost = StubSessionHost()
         manager.create(site)
-        val machine = factory.createdMachines[site]!!
+        val machine = createdMachines[site]!!
         machine.setState(SessionState.Ready(sessionHost))
 
         val result = manager.getSessionHost(site)
@@ -146,7 +151,7 @@ class SessionsManagerContractTest {
     fun `getSessionHost fails when state is not Ready`() {
         val site = SupportedSite.Liru
         manager.create(site)
-        val machine = factory.createdMachines[site]!!
+        val machine = createdMachines[site]!!
         machine.setState(SessionState.Authenticating)
 
         val result = manager.getSessionHost(site)
@@ -177,7 +182,7 @@ class SessionsManagerContractTest {
     @Test
     fun `close closes all machines and clears map`() {
         manager.create(SupportedSite.Liru)
-        val machine = factory.createdMachines[SupportedSite.Liru]!!
+        val machine = createdMachines[SupportedSite.Liru]!!
 
         manager.close()
 
@@ -239,19 +244,6 @@ class SessionsManagerContractTest {
 // region Fake implementations
 
 /**
- * Fake SessionStateMachineFactory that tracks created machines
- */
-private class FakeSessionStateMachineFactory : SessionStateMachineFactory {
-    val createdMachines = ConcurrentHashMap<SupportedSite, ControllableSessionStateMachine>()
-
-    override fun create(site: SupportedSite): SessionStateMachine {
-        val machine = ControllableSessionStateMachine()
-        createdMachines[site] = machine
-        return machine
-    }
-}
-
-/**
  * Controllable SessionStateMachine for testing
  * - Can manually set state via setState()
  * - Tracks started/closed status
@@ -282,14 +274,14 @@ private class ControllableSessionStateMachine : SessionStateMachine {
  * Fake SessionsManager implementation demonstrating the contract
  */
 private class FakeSessionsManager(
-    private val factory: SessionStateMachineFactory
+    private val sessionStateMachineFactory: (SupportedSite) -> SessionStateMachine
 ) : SessionsManager {
 
     private val machines = ConcurrentHashMap<SupportedSite, SessionStateMachine>()
 
     override fun create(site: SupportedSite): Result<Unit> {
         // ConcurrentHashMap.putIfAbsent for thread-safety
-        val newMachine = factory.create(site)
+        val newMachine = sessionStateMachineFactory(site)
         val existing = machines.putIfAbsent(site, newMachine)
 
         return if (existing != null) {
@@ -314,7 +306,7 @@ private class FakeSessionsManager(
 
         oldMachine.close()
 
-        val newMachine = factory.create(site)
+        val newMachine = sessionStateMachineFactory(site)
         machines[site] = newMachine
         newMachine.start()
 
@@ -325,8 +317,7 @@ private class FakeSessionsManager(
         val machine = machines[site]
             ?: return Result.failure(SessionManagerException.SessionNotFoundException(site))
 
-        val state = machine.state.value
-        return when (state) {
+        return when (val state = machine.state.value) {
             is SessionState.Ready -> Result.success(state.sessionHost)
             else -> Result.failure(SessionManagerException.SessionNotReadyException(site, state))
         }

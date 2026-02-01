@@ -8,9 +8,7 @@ import io.ktor.client.request.*
 import io.ktor.client.statement.*
 import io.ktor.http.*
 import io.ktor.serialization.kotlinx.json.*
-import io.ktor.server.application.*
 import io.ktor.server.plugins.contentnegotiation.*
-import io.ktor.server.routing.*
 import io.ktor.server.testing.*
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -18,7 +16,9 @@ import kotlinx.serialization.json.Json
 import service.session.SessionManagerException
 import service.session.SessionState
 import service.session.SessionsManager
-import kotlin.test.*
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
  * Contract tests for Session Routes
@@ -26,7 +26,7 @@ import kotlin.test.*
  * Tests verify the HTTP API contract:
  * - Correct status codes
  * - Correct response body structure
- * - Proper error handling
+ * - Proper exception handling
  */
 class SessionRoutesContractTest {
 

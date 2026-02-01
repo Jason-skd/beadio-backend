@@ -1,7 +1,7 @@
 package infrastructure.session
 
 import com.microsoft.playwright.Page
-import infrastructure.session.SessionException.AuthenticationFailedException
+import infrastructure.session.SessionCreatingException.AuthenticationFailedException
 import kotlinx.coroutines.*
 import java.lang.reflect.Proxy
 import kotlin.test.*

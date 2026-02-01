@@ -4,11 +4,9 @@ import domain.SupportedSite
 import infrastructure.persistent.JsonTokenRepository
 import infrastructure.persistent.TokenRepository
 import infrastructure.session.BrowserConfig
-import org.koin.core.module.dsl.singleOf
 import org.koin.core.parameter.parametersOf
-import org.koin.dsl.bind
 import org.koin.dsl.module
-import service.session.SessionStateMachineFactory
+import service.session.SessionStateMachine
 import service.session.SessionStateMachineImpl
 import service.session.SessionsManager
 import service.session.SessionsManagerImpl
@@ -20,17 +18,21 @@ val sessionModule = module {
         JsonTokenRepository(site.name)
     }
 
-    single<SessionStateMachineFactory> {
+    factory<SessionStateMachine> { (site: SupportedSite) ->
         val browserConfig: BrowserConfig = get()
 
-        SessionStateMachineFactory { site ->
-            SessionStateMachineImpl(
-                tokenRepository = get { parametersOf(site) },
-                authenticator = site.authenticatorFactory(browserConfig.channel),
-                sessionHostFactory = site.sessionHostFactory(browserConfig)
-            )
-        }
+        SessionStateMachineImpl(
+            tokenRepository = get { parametersOf(site) },
+            authenticator = site.authenticatorFactory(browserConfig.channel),
+            sessionHostFactory = site.sessionHostFactory(browserConfig)
+        )
     }
 
-    singleOf(::SessionsManagerImpl) bind SessionsManager::class
+    single<SessionsManager> {
+        SessionsManagerImpl(
+            sessionStateMachineFactory = { site: SupportedSite ->
+                get<SessionStateMachine> { parametersOf(site) }
+            }
+        )
+    }
 }

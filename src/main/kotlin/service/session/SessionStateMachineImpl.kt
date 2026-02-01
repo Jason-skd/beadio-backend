@@ -2,7 +2,7 @@ package service.session
 
 import infrastructure.persistent.TokenRepository
 import infrastructure.session.Authenticator
-import infrastructure.session.SessionException
+import infrastructure.session.SessionCreatingException
 import infrastructure.session.SessionHost
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -32,8 +32,8 @@ class SessionStateMachineImpl(
             transitionTo(SessionState.CheckingToken)
 
             // 检查是否有已保存的 token (Result<String?> 内部可空，不能用简化函数)
-            val savedToken = checkSavedToken().getOrElse { error ->
-                transitionTo(SessionState.Failed(SessionException.TokenReadException(cause = error)))
+            val savedToken = checkSavedToken().getOrElse { exception ->
+                transitionTo(SessionState.Failed(SessionCreatingException.TokenReadException(cause = exception)))
                 return@launch
             }
 
@@ -72,7 +72,7 @@ class SessionStateMachineImpl(
         thread {
             runCatching {
                 if (_state.value is SessionState.Ready) {
-                    ( _state.value as SessionState.Ready).sessionHost.close()
+                    (_state.value as SessionState.Ready).sessionHost.close()
                 }
 
                 authenticator.close()
@@ -111,16 +111,15 @@ class SessionStateMachineImpl(
      * 进行状态转移
      * 根据目标状态自动记录日志, 如果是Failed会额外记录
      */
-    private fun transitionTo(newState: SessionState){
+    private fun transitionTo(newState: SessionState) {
         val current = _state.value
         logger.debug { "State transition: $current -> $newState" }
         _state.value = newState
         if (newState is SessionState.Failed) {
-            val error = newState.error
+            val error = newState.exception
             if (error is CustomException) {
                 logger.log(error)
-            }
-            else {
+            } else {
                 logger.error { error }
             }
         }

@@ -14,16 +14,37 @@ class LiruCourseFetcher : CourseFetcher {
         val dropDownMenu = page.locator("div.dropdown-menu.show")
         dropDownMenu.waitFor()
 
-        val courseLinks = dropDownMenu.locator("a[href*='courses/view.php?id=']")
-        val count = courseLinks.count()
+        // 学期标题元素: href="javascript:void(0)" 的 dropdown-item
+        val semesterLinks = dropDownMenu.locator("a.dropdown-item[href='javascript:void(0)']")
+        val semesterCount = semesterLinks.count()
 
-        (0 until count).map { i ->
-            val link = courseLinks.nth(i)
-            FetchedCourse(
-                name = link.getAttribute("title") ?: link.textContent().trim(),
-                url = link.getAttribute("href") ?: ""
-            )
+        // 使用 url 作为 key 去重
+        val collectedUrls = mutableSetOf<String>()
+        val allCourses = mutableListOf<FetchedCourse>()
+
+        // 从第一个学期开始, 依次点击每个学期并收集课程
+        for (i in 0 until semesterCount) {
+            semesterLinks.nth(i).click()
+
+            val courseLinks = dropDownMenu.locator("a[href*='course/view.php?id=']")
+            val courseCount = courseLinks.count()
+
+            for (j in 0 until courseCount) {
+                val link = courseLinks.nth(j)
+                val url = link.getAttribute("href") ?: ""
+                if (url.isNotEmpty() && url !in collectedUrls) {
+                    collectedUrls.add(url)
+                    allCourses.add(
+                        FetchedCourse(
+                            name = link.getAttribute("title") ?: link.textContent().trim(),
+                            url = url
+                        )
+                    )
+                }
+            }
         }
+
+        allCourses
     }.recoverCatching {
         throw FetcherException.CourseFetchFailedException(siteName, it)
     }

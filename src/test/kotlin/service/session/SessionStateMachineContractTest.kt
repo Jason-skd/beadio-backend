@@ -62,7 +62,7 @@ class SessionStateMachineContractTest {
             waitForTerminalState(stateMachine)
 
             val state = assertIs<SessionState.Failed>(stateMachine.state.value)
-            assertSame(error, state.error)
+            assertSame(error, state.exception)
         }
     }
 

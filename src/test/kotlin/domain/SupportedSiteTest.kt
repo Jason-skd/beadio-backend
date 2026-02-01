@@ -1,6 +1,5 @@
 package domain
 
-import com.github.jasonskd.api.SessionRouteException
 import infrastructure.session.Authenticator
 import infrastructure.session.BrowserConfig
 import infrastructure.session.SessionHost

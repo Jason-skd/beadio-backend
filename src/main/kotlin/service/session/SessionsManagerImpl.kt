@@ -6,14 +6,14 @@ import mu.KotlinLogging
 import java.util.concurrent.ConcurrentHashMap
 
 class SessionsManagerImpl(
-    private val factory: SessionStateMachineFactory
+    private val sessionStateMachineFactory: (SupportedSite) -> SessionStateMachine
 ) : SessionsManager {
 
     private val logger = KotlinLogging.logger {}
     private val machines = ConcurrentHashMap<SupportedSite, SessionStateMachine>()
 
     override fun create(site: SupportedSite): Result<Unit> {
-        val newMachine = factory.create(site)
+        val newMachine = sessionStateMachineFactory(site)
         val existing = machines.putIfAbsent(site, newMachine)
 
         return if (existing != null) {
@@ -38,7 +38,7 @@ class SessionsManagerImpl(
         oldMachine.close()
         logger.info { "Retrying session for site: ${site.name}" }
 
-        val newMachine = factory.create(site)
+        val newMachine = sessionStateMachineFactory(site)
         machines[site] = newMachine
         newMachine.start()
 
