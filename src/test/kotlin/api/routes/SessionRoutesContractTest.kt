@@ -307,7 +307,7 @@ private class FakeSessionsManager : SessionsManager {
 private class StubSessionHost : SessionHost {
     override val dispatcher: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(1)
 
-    override fun newPage(url: String) = Result.success(stubPage())
+    override fun newPage(url: String?) = Result.success(stubPage())
 
     override fun isAuthenticated() = Result.success(Unit)
 

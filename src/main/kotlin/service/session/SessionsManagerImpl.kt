@@ -20,6 +20,8 @@ class SessionsManagerImpl(
             newMachine.close()
             Result.failure(SessionManagerException.SessionAlreadyExistsException(site))
         } else {
+            // start() 返回值忽略：此时 machine 已加入 map，
+            // start 失败会通过 state 呈现为 Failed，由 getState() 查询
             newMachine.start()
             Result.success(Unit)
         }
@@ -40,6 +42,7 @@ class SessionsManagerImpl(
 
         val newMachine = sessionStateMachineFactory(site)
         machines[site] = newMachine
+        // start() 返回值忽略：retry 创建的是新 machine（Idle 状态），必定成功
         newMachine.start()
 
         return Result.success(Unit)

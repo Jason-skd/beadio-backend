@@ -1,5 +1,6 @@
 package service.session
 
+import infrastructure.session.SessionCreatingException
 import infrastructure.session.SessionHost
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -11,6 +12,10 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlin.test.*
 
+/**
+ * SessionStateMachine 契约测试
+ * 验证 fire-and-forget + 内部状态校验 + Result 返回值
+ */
 class SessionStateMachineContractTest {
 
     private lateinit var stateMachine: FakeSessionStateMachine
@@ -30,6 +35,45 @@ class SessionStateMachineContractTest {
     @Test
     fun `initial state is Idle`() {
         assertEquals(SessionState.Idle, stateMachine.state.value)
+    }
+
+    // endregion
+
+    // region start state validation
+
+    @Test
+    fun `start returns success when in Idle state`() {
+        val result = stateMachine.start()
+
+        assertTrue(result.isSuccess)
+    }
+
+    @Test
+    fun `start returns failure with InvalidStateException when not in Idle state`() {
+        runBlocking {
+            stateMachine.targetState = SessionState.Ready(FakeSessionHost())
+            stateMachine.start()
+            waitForTerminalState(stateMachine)
+
+            val result = stateMachine.start()
+
+            assertTrue(result.isFailure)
+            assertIs<SessionCreatingException.InvalidStateException>(result.exceptionOrNull())
+        }
+    }
+
+    @Test
+    fun `start does not change state when validation fails`() {
+        runBlocking {
+            stateMachine.targetState = SessionState.Ready(FakeSessionHost())
+            stateMachine.start()
+            waitForTerminalState(stateMachine)
+            val stateBefore = stateMachine.state.value
+
+            stateMachine.start()
+
+            assertEquals(stateBefore, stateMachine.state.value)
+        }
     }
 
     // endregion
@@ -79,6 +123,21 @@ class SessionStateMachineContractTest {
 
     // endregion
 
+    // region exception displayName
+
+    @Test
+    fun `InvalidStateException has correct displayName`() {
+        val exception = SessionCreatingException.InvalidStateException(
+            expectedState = "Idle",
+            actualState = "Ready"
+        )
+
+        assertTrue(exception.displayName.contains("Idle"))
+        assertTrue(exception.displayName.contains("Ready"))
+    }
+
+    // endregion
+
     private suspend fun waitForTerminalState(
         machine: SessionStateMachine,
         timeoutMs: Long = 1000
@@ -91,6 +150,12 @@ class SessionStateMachineContractTest {
     }
 }
 
+/**
+ * Fake SessionStateMachine 实现，展示契约：
+ * - fire-and-forget：start() 立即返回，协程异步执行
+ * - 内部状态校验：返回 Result.failure 而非抛异常
+ * - 结果通过 StateFlow 呈现
+ */
 private class FakeSessionStateMachine(
     var targetState: SessionState = SessionState.Ready(FakeSessionHost())
 ) : SessionStateMachine {
@@ -101,8 +166,19 @@ private class FakeSessionStateMachine(
     var closed = false
         private set
 
-    override fun start() {
+    override fun start(): Result<Unit> {
+        if (_state.value !is SessionState.Idle) {
+            return Result.failure(
+                SessionCreatingException.InvalidStateException(
+                    expectedState = "Idle",
+                    actualState = _state.value::class.simpleName ?: "Unknown"
+                )
+            )
+        }
+
+        // 模拟异步状态转移
         _state.value = targetState
+        return Result.success(Unit)
     }
 
     override fun close() {
@@ -112,7 +188,7 @@ private class FakeSessionStateMachine(
 
 private class FakeSessionHost : SessionHost {
     override val dispatcher: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(1)
-    override fun newPage(url: String) = Result.success(stubPage())
+    override fun newPage(url: String?) = Result.success(stubPage())
     override fun isAuthenticated() = Result.success(Unit)
     override fun close() {}
 

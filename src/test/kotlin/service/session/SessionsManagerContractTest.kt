@@ -1,6 +1,7 @@
 package service.session
 
 import domain.SupportedSite
+import infrastructure.session.SessionCreatingException
 import infrastructure.session.SessionHost
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -12,6 +13,10 @@ import kotlinx.coroutines.runBlocking
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.test.*
 
+/**
+ * SessionsManager 契约测试
+ * 使用 Fake 实现验证接口契约
+ */
 class SessionsManagerContractTest {
 
     private lateinit var createdMachines: ConcurrentHashMap<SupportedSite, ControllableSessionStateMachine>
@@ -247,6 +252,7 @@ class SessionsManagerContractTest {
  * Controllable SessionStateMachine for testing
  * - Can manually set state via setState()
  * - Tracks started/closed status
+ * - start() returns Result<Unit> with internal state validation
  */
 private class ControllableSessionStateMachine : SessionStateMachine {
     private val _state = MutableStateFlow<SessionState>(SessionState.Idle)
@@ -257,8 +263,17 @@ private class ControllableSessionStateMachine : SessionStateMachine {
     var closed = false
         private set
 
-    override fun start() {
+    override fun start(): Result<Unit> {
+        if (_state.value !is SessionState.Idle) {
+            return Result.failure(
+                SessionCreatingException.InvalidStateException(
+                    expectedState = "Idle",
+                    actualState = _state.value::class.simpleName ?: "Unknown"
+                )
+            )
+        }
         started = true
+        return Result.success(Unit)
     }
 
     override fun close() {
@@ -337,7 +352,7 @@ private class FakeSessionsManager(
 private class StubSessionHost : SessionHost {
     override val dispatcher: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(1)
 
-    override fun newPage(url: String) = Result.success(stubPage())
+    override fun newPage(url: String?) = Result.success(stubPage())
 
     override fun isAuthenticated() = Result.success(Unit)
 

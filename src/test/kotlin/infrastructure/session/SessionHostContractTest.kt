@@ -121,7 +121,7 @@ private class FakeSessionHost(
     var closeCount = 0
         private set
 
-    override fun newPage(url: String): Result<Page> {
+    override fun newPage(url: String?): Result<Page> {
         return Result.success(stubPage())
     }
 

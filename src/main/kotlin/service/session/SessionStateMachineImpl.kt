@@ -1,6 +1,6 @@
 package service.session
 
-import infrastructure.persistent.TokenRepository
+import infrastructure.persistent.TokenFile
 import infrastructure.session.Authenticator
 import infrastructure.session.SessionCreatingException
 import infrastructure.session.SessionHost
@@ -15,8 +15,17 @@ import util.logger.CustomException
 import util.logger.log
 import kotlin.concurrent.thread
 
+/**
+ * SessionStateMachine 实现
+ * 管理单个网站的 session 创建和认证流程
+ *
+ * start() 是 fire-and-forget：
+ * - 内部状态校验，不符合返回 Result.failure
+ * - 实际工作在后台协程中异步执行
+ * - 结果通过 state 呈现
+ */
 class SessionStateMachineImpl(
-    private val tokenRepository: TokenRepository,
+    private val tokenFile: TokenFile,
     private val authenticator: Authenticator,
     private val sessionHostFactory: (token: String) -> SessionHost
 ) : SessionStateMachine {
@@ -27,7 +36,16 @@ class SessionStateMachineImpl(
     private val _state = MutableStateFlow<SessionState>(SessionState.Idle)
     override val state: StateFlow<SessionState> = _state.asStateFlow()
 
-    override fun start() {
+    override fun start(): Result<Unit> {
+        if (_state.value !is SessionState.Idle) {
+            return Result.failure(
+                SessionCreatingException.InvalidStateException(
+                    expectedState = "Idle",
+                    actualState = _state.value::class.simpleName ?: "Unknown"
+                )
+            )
+        }
+
         scope.launch {
             transitionTo(SessionState.CheckingToken)
 
@@ -49,7 +67,7 @@ class SessionStateMachineImpl(
                     return@launch
                 } else {
                     // token 无效，删除并继续认证流程
-                    tokenRepository.delete()
+                    tokenFile.delete()
                 }
             }
 
@@ -58,7 +76,7 @@ class SessionStateMachineImpl(
             val newToken = authenticator.authenticate().getOrTransitionFailed() ?: return@launch
 
             // 保存新 token
-            tokenRepository.update(newToken).getOrElse { error ->
+            tokenFile.update(newToken).getOrElse { error ->
                 logger.warn { "Token save failed: $error" }
             }
 
@@ -66,6 +84,8 @@ class SessionStateMachineImpl(
             val sessionHost = runOrTransitionFailed { sessionHostFactory(newToken) } ?: return@launch
             transitionTo(SessionState.Ready(sessionHost))
         }
+
+        return Result.success(Unit)
     }
 
     override fun close() {
@@ -85,8 +105,8 @@ class SessionStateMachineImpl(
      * @return Result<String?> 成功时返回 token（null为无token），失败时返回错误
      */
     private fun checkSavedToken(): Result<String?> {
-        return if (tokenRepository.hasEntity()) {
-            tokenRepository.read()
+        return if (tokenFile.hasEntity()) {
+            tokenFile.read()
         } else {
             Result.success(null)
         }

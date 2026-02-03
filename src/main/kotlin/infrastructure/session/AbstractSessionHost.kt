@@ -26,9 +26,12 @@ abstract class AbstractSessionHost(
 
     private var closed = false
 
-    override fun newPage(url: String): Result<Page> {
+    override fun newPage(url: String?): Result<Page> {
         return try {
-            val page = context.newPage().apply { navigate(url) }
+            val page = context.newPage()
+            if (url != null) {
+                page.navigate(url)
+            }
             Result.success(page)
         } catch (e: Exception) {
             Result.failure(e)
