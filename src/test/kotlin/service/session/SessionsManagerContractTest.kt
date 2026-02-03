@@ -1,7 +1,7 @@
 package service.session
 
+import domain.InvalidStateException
 import domain.SupportedSite
-import infrastructure.session.SessionCreatingException
 import infrastructure.session.SessionHost
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -266,7 +266,7 @@ private class ControllableSessionStateMachine : SessionStateMachine {
     override fun start(): Result<Unit> {
         if (_state.value !is SessionState.Idle) {
             return Result.failure(
-                SessionCreatingException.InvalidStateException(
+                InvalidStateException(
                     expectedState = "Idle",
                     actualState = _state.value::class.simpleName ?: "Unknown"
                 )

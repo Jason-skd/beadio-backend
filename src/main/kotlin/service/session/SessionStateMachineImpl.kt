@@ -10,9 +10,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import mu.KLogger
 import mu.KotlinLogging
-import util.logger.CustomException
-import util.logger.log
+import util.state.TransitionableStateHolder
+import util.state.getOrTransitionFailed
+import util.state.requireState
+import util.state.runOrTransitionFailed
 import kotlin.concurrent.thread
 
 /**
@@ -28,23 +31,26 @@ class SessionStateMachineImpl(
     private val tokenFile: TokenFile,
     private val authenticator: Authenticator,
     private val sessionHostFactory: (token: String) -> SessionHost
-) : SessionStateMachine {
+) : SessionStateMachine, TransitionableStateHolder<SessionState, SessionState.Failed> {
 
-    private val logger = KotlinLogging.logger {}
+    override val logger: KLogger = KotlinLogging.logger {}
     private val scope = CoroutineScope(Dispatchers.Default)
 
     private val _state = MutableStateFlow<SessionState>(SessionState.Idle)
     override val state: StateFlow<SessionState> = _state.asStateFlow()
+    override val currentState: SessionState get() = _state.value
+
+    override fun createFailedState(exception: Throwable): SessionState.Failed =
+        SessionState.Failed(exception)
+
+    override fun transitionTo(newState: SessionState) {
+        val current = _state.value
+        logger.debug { "State transition: $current -> $newState" }
+        _state.value = newState
+    }
 
     override fun start(): Result<Unit> {
-        if (_state.value !is SessionState.Idle) {
-            return Result.failure(
-                SessionCreatingException.InvalidStateException(
-                    expectedState = "Idle",
-                    actualState = _state.value::class.simpleName ?: "Unknown"
-                )
-            )
-        }
+        requireState<SessionState.Idle>().getOrElse { return Result.failure(it) }
 
         scope.launch {
             transitionTo(SessionState.CheckingToken)
@@ -58,7 +64,7 @@ class SessionStateMachineImpl(
             if (savedToken != null) {
                 // 有 token，验证有效性
                 transitionTo(SessionState.ValidatingSession)
-                val isValid = validateToken(savedToken).getOrTransitionFailed() ?: return@launch
+                val isValid = getOrTransitionFailed(validateToken(savedToken)) ?: return@launch
 
                 if (isValid) {
                     // token 有效，创建 SessionHost
@@ -73,7 +79,7 @@ class SessionStateMachineImpl(
 
             // 无 token 或 token 无效，执行认证
             transitionTo(SessionState.Authenticating)
-            val newToken = authenticator.authenticate().getOrTransitionFailed() ?: return@launch
+            val newToken = getOrTransitionFailed(authenticator.authenticate()) ?: return@launch
 
             // 保存新 token
             tokenFile.update(newToken).getOrElse { error ->
@@ -126,44 +132,4 @@ class SessionStateMachineImpl(
             }
         )
     }
-
-    /**
-     * 进行状态转移
-     * 根据目标状态自动记录日志, 如果是Failed会额外记录
-     */
-    private fun transitionTo(newState: SessionState) {
-        val current = _state.value
-        logger.debug { "State transition: $current -> $newState" }
-        _state.value = newState
-        if (newState is SessionState.Failed) {
-            val error = newState.exception
-            if (error is CustomException) {
-                logger.log(error)
-            } else {
-                logger.error { error }
-            }
-        }
-    }
-
-    /**
-     * Result<T>.getOrElse + transitionTo(Failed) + return 的模板代码简化
-     * @return T? 成功时返回值，失败时 transition 并返回 null (配合 ?: return@launch 使用)
-     */
-    private inline fun <T> Result<T>.getOrTransitionFailed(
-        transform: (Throwable) -> Throwable = { it }
-    ): T? = fold(
-        onSuccess = { it },
-        onFailure = { error ->
-            transitionTo(SessionState.Failed(transform(error)))
-            null
-        }
-    )
-
-    /**
-     * runCatching + transitionTo(Failed) + return 的模板代码简化
-     */
-    private inline fun <T> runOrTransitionFailed(
-        transform: (Throwable) -> Throwable = { it },
-        block: () -> T
-    ): T? = runCatching(block).getOrTransitionFailed(transform)
 }

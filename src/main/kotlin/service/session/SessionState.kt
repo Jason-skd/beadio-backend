@@ -2,9 +2,10 @@ package service.session
 
 import infrastructure.session.SessionCreatingException
 import infrastructure.session.SessionHost
+import util.state.State
 
-sealed class SessionState {
-    abstract val displayName: String
+sealed class SessionState : State {
+    abstract override val displayName: String
 
     data object Idle : SessionState() {
         override val displayName: String

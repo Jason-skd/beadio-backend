@@ -1,6 +1,6 @@
 package service.session
 
-import infrastructure.session.SessionCreatingException
+import domain.InvalidStateException
 import infrastructure.session.SessionHost
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -58,7 +58,7 @@ class SessionStateMachineContractTest {
             val result = stateMachine.start()
 
             assertTrue(result.isFailure)
-            assertIs<SessionCreatingException.InvalidStateException>(result.exceptionOrNull())
+            assertIs<InvalidStateException>(result.exceptionOrNull())
         }
     }
 
@@ -127,7 +127,7 @@ class SessionStateMachineContractTest {
 
     @Test
     fun `InvalidStateException has correct displayName`() {
-        val exception = SessionCreatingException.InvalidStateException(
+        val exception = InvalidStateException(
             expectedState = "Idle",
             actualState = "Ready"
         )
@@ -169,7 +169,7 @@ private class FakeSessionStateMachine(
     override fun start(): Result<Unit> {
         if (_state.value !is SessionState.Idle) {
             return Result.failure(
-                SessionCreatingException.InvalidStateException(
+                InvalidStateException(
                     expectedState = "Idle",
                     actualState = _state.value::class.simpleName ?: "Unknown"
                 )

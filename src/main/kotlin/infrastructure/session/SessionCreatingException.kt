@@ -6,20 +6,6 @@ import util.logger.LogLevel
 sealed class SessionCreatingException(override val message: String, cause: Throwable? = null) :
     CustomException(message, cause) {
 
-    /**
-     * 状态不匹配异常
-     * 当 start() 在非 Idle 状态下被调用时返回
-     */
-    class InvalidStateException(
-        val expectedState: String,
-        val actualState: String
-    ) : SessionCreatingException(
-        message = "Invalid state: expected $expectedState, but was $actualState"
-    ) {
-        override val logLevel = LogLevel.DEBUG
-        override val displayName = "状态不匹配: 期望 $expectedState, 实际 $actualState"
-    }
-
     data class AuthenticationFailedException(override val message: String = "Authentication failed") :
         SessionCreatingException(message) {
         override val logLevel: LogLevel = LogLevel.INFO
