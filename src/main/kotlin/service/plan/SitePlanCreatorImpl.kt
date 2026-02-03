@@ -1,15 +1,18 @@
 package service.plan
 
-import com.github.jasonskd.infrastructure.session.SessionRunningException
 import com.microsoft.playwright.Page
 import domain.Course
 import infrastructure.fetcher.CourseFetcher
 import infrastructure.fetcher.VideoFetcher
 import infrastructure.session.SessionHost
+import com.github.jasonskd.infrastructure.session.SessionRunningException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import mu.KotlinLogging
 import util.logger.CustomException
 import util.logger.log
@@ -18,10 +21,14 @@ import util.logger.log
  * SitePlanCreator 实现
  * 负责收集单个网站的课程和视频
  *
- * 所有方法都是 fire-and-forget，结果通过 state 呈现
+ * 所有方法都是 fire-and-forget：
+ * - 内部状态校验，不符合返回 Result.failure
+ * - 实际工作在 sessionHost.dispatcher 上异步执行
+ * - 结果通过 state 呈现
  */
 class SitePlanCreatorImpl(
-    private val siteName: String,
+    override val siteName: String,
+    private val coursePageUrl: String,
     private val sessionHost: SessionHost,
     private val courseFetcher: CourseFetcher,
     private val videoFetcher: VideoFetcher
@@ -32,51 +39,70 @@ class SitePlanCreatorImpl(
     private val _state = MutableStateFlow<SitePlanCreationState>(SitePlanCreationState.Idle)
     override val state: StateFlow<SitePlanCreationState> = _state.asStateFlow()
 
+    private val scope = CoroutineScope(sessionHost.dispatcher + SupervisorJob())
     private val pages = mutableListOf<Page>()
 
-    override suspend fun fetchCourses(coursePageUrl: String) {
-        check(_state.value is SitePlanCreationState.Idle) {
-            "fetchCourses requires Idle state, but was ${_state.value::class.simpleName}"
+    override fun fetchCourses(): Result<Unit> {
+        if (_state.value !is SitePlanCreationState.Idle) {
+            return Result.failure(
+                SitePlanCreationException.InvalidStateException(
+                    expectedState = "Idle",
+                    actualState = _state.value::class.simpleName ?: "Unknown"
+                )
+            )
         }
 
-        transitionTo(SitePlanCreationState.FetchingCourses)
+        scope.launch {
+            transitionTo(SitePlanCreationState.FetchingCourses)
 
-        withContext(sessionHost.dispatcher) {
-            val page = requestPage(coursePageUrl) ?: return@withContext
+            val page = requestPage(coursePageUrl) ?: return@launch
 
             val courses = courseFetcher.fetch(page, siteName).getOrTransitionFailed {
                 SitePlanCreationException.CourseFetchFailedException(siteName, it)
-            } ?: return@withContext
+            } ?: return@launch
 
             transitionTo(SitePlanCreationState.CoursesReady(courses))
         }
+
+        return Result.success(Unit)
     }
 
-    override suspend fun fetchVideos(selectedIndices: List<Int>) {
+    override fun fetchVideos(selectedIndices: List<Int>): Result<Unit> {
         val currentState = _state.value
-        check(currentState is SitePlanCreationState.CoursesReady) {
-            "fetchVideos requires CoursesReady state, but was ${currentState::class.simpleName}"
+        if (currentState !is SitePlanCreationState.CoursesReady) {
+            return Result.failure(
+                SitePlanCreationException.InvalidStateException(
+                    expectedState = "CoursesReady",
+                    actualState = currentState::class.simpleName ?: "Unknown"
+                )
+            )
         }
 
         val cachedCourses = currentState.courses
-        selectedIndices.forEach { index ->
-            check(index in cachedCourses.indices) {
-                "Index $index out of bounds [0, ${cachedCourses.size})"
+        for (index in selectedIndices) {
+            if (index !in cachedCourses.indices) {
+                return Result.failure(
+                    SitePlanCreationException.IndexOutOfBoundsException(
+                        index = index,
+                        size = cachedCourses.size
+                    )
+                )
             }
         }
 
         val selectedCourses = selectedIndices.map { cachedCourses[it] }
-        transitionTo(SitePlanCreationState.FetchingVideos(0, selectedCourses.size))
 
-        withContext(sessionHost.dispatcher) {
+        scope.launch {
+            transitionTo(SitePlanCreationState.FetchingVideos(0, selectedCourses.size))
+
             val courses = mutableListOf<Course>()
 
             for ((index, fetchedCourse) in selectedCourses.withIndex()) {
-                val page = requestPage(fetchedCourse.url) ?: return@withContext
+                val page = requestPage(fetchedCourse.url) ?: return@launch
 
                 val videos = videoFetcher.fetch(page, fetchedCourse.name).getOrTransitionFailed {
                     SitePlanCreationException.VideoFetchFailedException(fetchedCourse.name, it)
-                } ?: return@withContext
+                } ?: return@launch
 
                 courses.add(
                     Course(
@@ -91,9 +117,12 @@ class SitePlanCreatorImpl(
 
             transitionTo(SitePlanCreationState.VideosReady(courses))
         }
+
+        return Result.success(Unit)
     }
 
     override fun close() {
+        scope.cancel()
         runCatching {
             pages.forEach { it.close() }
         }
@@ -129,7 +158,7 @@ class SitePlanCreatorImpl(
         }
     )
 
-    private fun requestPage(url: String): Page? {
+    private fun requestPage(url: String? = null): Page? {
         val page = sessionHost.newPage(url).getOrElse {
             val exception = SessionRunningException.CreatingNewPageException()
             transitionTo(SitePlanCreationState.Failed(exception.displayName, exception))
