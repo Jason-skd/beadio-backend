@@ -2,12 +2,14 @@ package service.plan
 
 import domain.Course
 import infrastructure.fetcher.FetchedCourse
+import util.state.FailedState
+import util.state.State
 
 /**
  * SitePlanCreator 状态密封类
  */
-sealed class SitePlanCreationState {
-    abstract val displayName: String
+sealed class SitePlanCreationState : State {
+    abstract override val displayName: String
 
     data object Idle : SitePlanCreationState() {
         override val displayName = "空闲"
@@ -38,6 +40,6 @@ sealed class SitePlanCreationState {
 
     data class Failed(
         override val displayName: String,
-        val exception: Throwable
-    ) : SitePlanCreationState()
+        override val exception: Throwable
+    ) : FailedState, SitePlanCreationState()
 }

@@ -6,16 +6,15 @@ import infrastructure.fetcher.CourseFetcher
 import infrastructure.fetcher.VideoFetcher
 import infrastructure.session.SessionHost
 import com.github.jasonskd.infrastructure.session.SessionRunningException
+import domain.InvalidStateException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import mu.KLogger
 import mu.KotlinLogging
-import util.logger.CustomException
-import util.logger.log
+import util.state.AbstractStateMachine
 
 /**
  * SitePlanCreator 实现
@@ -28,37 +27,29 @@ import util.logger.log
  */
 class SitePlanCreatorImpl(
     override val siteName: String,
-    private val coursePageUrl: String,
     private val sessionHost: SessionHost,
     private val courseFetcher: CourseFetcher,
     private val videoFetcher: VideoFetcher
-) : SitePlanCreator {
+) : SitePlanCreator, AbstractStateMachine<SitePlanCreationState>(SitePlanCreationState.Idle) {
 
-    private val logger = KotlinLogging.logger {}
-
-    private val _state = MutableStateFlow<SitePlanCreationState>(SitePlanCreationState.Idle)
-    override val state: StateFlow<SitePlanCreationState> = _state.asStateFlow()
+    override val logger: KLogger = KotlinLogging.logger {}
 
     private val scope = CoroutineScope(sessionHost.dispatcher + SupervisorJob())
     private val pages = mutableListOf<Page>()
 
     override fun fetchCourses(): Result<Unit> {
-        if (_state.value !is SitePlanCreationState.Idle) {
-            return Result.failure(
-                SitePlanCreationException.InvalidStateException(
-                    expectedState = "Idle",
-                    actualState = _state.value::class.simpleName ?: "Unknown"
-                )
-            )
-        }
+        requireState<SitePlanCreationState.Idle>().onFailure { return Result.failure(it) }
 
         scope.launch {
             transitionTo(SitePlanCreationState.FetchingCourses)
 
-            val page = requestPage(coursePageUrl) ?: return@launch
+            val page = requestPage() ?: return@launch
 
-            val courses = courseFetcher.fetch(page, siteName).getOrTransitionFailed {
-                SitePlanCreationException.CourseFetchFailedException(siteName, it)
+            val courses = getOrTransitionFailed(
+                courseFetcher.fetch(page, siteName)
+            ) {
+                val ex = SitePlanCreationException.CourseFetchFailedException(siteName, it)
+                SitePlanCreationState.Failed(ex.displayName, ex)
             } ?: return@launch
 
             transitionTo(SitePlanCreationState.CoursesReady(courses))
@@ -68,15 +59,8 @@ class SitePlanCreatorImpl(
     }
 
     override fun fetchVideos(selectedIndices: List<Int>): Result<Unit> {
-        val currentState = _state.value
-        if (currentState !is SitePlanCreationState.CoursesReady) {
-            return Result.failure(
-                SitePlanCreationException.InvalidStateException(
-                    expectedState = "CoursesReady",
-                    actualState = currentState::class.simpleName ?: "Unknown"
-                )
-            )
-        }
+        val currentState = requireState<SitePlanCreationState.CoursesReady>()
+            .getOrElse { return Result.failure(it) }
 
         val cachedCourses = currentState.courses
         for (index in selectedIndices) {
@@ -100,8 +84,11 @@ class SitePlanCreatorImpl(
             for ((index, fetchedCourse) in selectedCourses.withIndex()) {
                 val page = requestPage(fetchedCourse.url) ?: return@launch
 
-                val videos = videoFetcher.fetch(page, fetchedCourse.name).getOrTransitionFailed {
-                    SitePlanCreationException.VideoFetchFailedException(fetchedCourse.name, it)
+                val videos = getOrTransitionFailed(
+                    videoFetcher.fetch(page, fetchedCourse.name)
+                ) {
+                    val ex = SitePlanCreationException.VideoFetchFailedException(fetchedCourse.name, it)
+                    SitePlanCreationState.Failed(ex.displayName, ex)
                 } ?: return@launch
 
                 courses.add(
@@ -121,49 +108,19 @@ class SitePlanCreatorImpl(
         return Result.success(Unit)
     }
 
-    override fun close() {
+    override suspend fun cleanup() {
         scope.cancel()
-        runCatching {
-            pages.forEach { it.close() }
-        }
+
+        scope.coroutineContext[Job]?.join()
+
+        pages.forEach { it.close() }
     }
-
-    private fun transitionTo(newState: SitePlanCreationState) {
-        val oldState = _state.value
-        _state.value = newState
-        logger.debug { "[$siteName] State: ${oldState::class.simpleName} -> ${newState::class.simpleName}" }
-
-        if (newState is SitePlanCreationState.Failed) {
-            val exception = newState.exception
-            if (exception is CustomException) {
-                logger.log(newState.exception)
-            } else {
-                logger.error { exception }
-            }
-        }
-    }
-
-    /**
-     * Result<T>.getOrElse + transitionTo(Failed) + return 的模板代码简化
-     * @return T? 成功时返回值，失败时 transition 并返回 null (配合 ?: return 使用)
-     */
-    private inline fun <T> Result<T>.getOrTransitionFailed(
-        exceptionFactory: (Throwable) -> SitePlanCreationException
-    ): T? = fold(
-        onSuccess = { it },
-        onFailure = { error ->
-            val exception = exceptionFactory(error)
-            transitionTo(SitePlanCreationState.Failed(exception.displayName, exception))
-            null
-        }
-    )
 
     private fun requestPage(url: String? = null): Page? {
-        val page = sessionHost.newPage(url).getOrElse {
-            val exception = SessionRunningException.CreatingNewPageException()
-            transitionTo(SitePlanCreationState.Failed(exception.displayName, exception))
-            return null
-        }
+        val page = getOrTransitionFailed(sessionHost.newPage(url)) {
+            val ex = SessionRunningException.CreatingNewPageException()
+            SitePlanCreationState.Failed(ex.displayName, ex)
+        } ?: return null
         pages.add(page)
         return page
     }

@@ -6,16 +6,12 @@ import infrastructure.session.SessionCreatingException
 import infrastructure.session.SessionHost
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import mu.KLogger
 import mu.KotlinLogging
-import util.state.TransitionableStateHolder
-import util.state.getOrTransitionFailed
-import util.state.requireState
-import util.state.runOrTransitionFailed
+import util.state.AbstractStateMachine
 import kotlin.concurrent.thread
 
 /**
@@ -31,23 +27,10 @@ class SessionStateMachineImpl(
     private val tokenFile: TokenFile,
     private val authenticator: Authenticator,
     private val sessionHostFactory: (token: String) -> SessionHost
-) : SessionStateMachine, TransitionableStateHolder<SessionState, SessionState.Failed> {
+) : SessionStateMachine, AbstractStateMachine<SessionState>(SessionState.Idle) {
 
     override val logger: KLogger = KotlinLogging.logger {}
     private val scope = CoroutineScope(Dispatchers.Default)
-
-    private val _state = MutableStateFlow<SessionState>(SessionState.Idle)
-    override val state: StateFlow<SessionState> = _state.asStateFlow()
-    override val currentState: SessionState get() = _state.value
-
-    override fun createFailedState(exception: Throwable): SessionState.Failed =
-        SessionState.Failed(exception)
-
-    override fun transitionTo(newState: SessionState) {
-        val current = _state.value
-        logger.debug { "State transition: $current -> $newState" }
-        _state.value = newState
-    }
 
     override fun start(): Result<Unit> {
         requireState<SessionState.Idle>().getOrElse { return Result.failure(it) }
@@ -64,11 +47,14 @@ class SessionStateMachineImpl(
             if (savedToken != null) {
                 // 有 token，验证有效性
                 transitionTo(SessionState.ValidatingSession)
-                val isValid = getOrTransitionFailed(validateToken(savedToken)) ?: return@launch
+                val isValid = getOrTransitionFailed(validateToken(savedToken), failedStateFactory = { exc -> SessionState.Failed(exc) }) ?: return@launch
 
                 if (isValid) {
                     // token 有效，创建 SessionHost
-                    val sessionHost = runOrTransitionFailed { sessionHostFactory(savedToken) } ?: return@launch
+                    val sessionHost = runOrTransitionFailed(
+                        failedStateFactory = { exc -> SessionState.Failed(exc) },
+                        block = { sessionHostFactory(savedToken) }
+                    ) ?: return@launch
                     transitionTo(SessionState.Ready(sessionHost))
                     return@launch
                 } else {
@@ -79,7 +65,8 @@ class SessionStateMachineImpl(
 
             // 无 token 或 token 无效，执行认证
             transitionTo(SessionState.Authenticating)
-            val newToken = getOrTransitionFailed(authenticator.authenticate()) ?: return@launch
+            val newToken = getOrTransitionFailed(result = authenticator.authenticate(),
+                failedStateFactory = {exc -> SessionState.Failed(exc)} ) ?: return@launch
 
             // 保存新 token
             tokenFile.update(newToken).getOrElse { error ->
@@ -87,23 +74,27 @@ class SessionStateMachineImpl(
             }
 
             // 创建 SessionHost
-            val sessionHost = runOrTransitionFailed { sessionHostFactory(newToken) } ?: return@launch
+            val sessionHost = runOrTransitionFailed(
+                failedStateFactory = { exc -> SessionState.Failed(exc) },
+                block = { sessionHostFactory(newToken) }
+            ) ?: return@launch
             transitionTo(SessionState.Ready(sessionHost))
         }
 
         return Result.success(Unit)
     }
 
-    override fun close() {
-        thread {
-            runCatching {
-                if (_state.value is SessionState.Ready) {
-                    (_state.value as SessionState.Ready).sessionHost.close()
-                }
+    override suspend fun cleanup() {
+        scope.cancel()
 
-                authenticator.close()
-            }
+        scope.coroutineContext[Job]?.join()
+
+        // 3. 清理资源（这会在所有协程取消后执行）
+        val currentState = state.value
+        if (currentState is SessionState.Ready) {
+            currentState.sessionHost.close()
         }
+        authenticator.close()
     }
 
     /**

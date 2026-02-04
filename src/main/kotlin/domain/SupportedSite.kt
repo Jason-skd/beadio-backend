@@ -18,7 +18,6 @@ import kotlinx.serialization.encoding.Encoder
 sealed class SupportedSite {
     abstract val name: String
     abstract val displayName: String
-    abstract val coursePageUrl: String
 
     abstract fun sessionHostFactory(browserConfig: BrowserConfig): (String) -> SessionHost
     abstract fun authenticatorFactory(channel: String): Authenticator
@@ -28,7 +27,6 @@ sealed class SupportedSite {
     data object Liru : SupportedSite() {
         override val name: String = "Liru"
         override val displayName: String = "砺儒云课堂"
-        override val coursePageUrl: String = "https://courseweb.scnu.edu.cn/my/"
 
         override fun sessionHostFactory(browserConfig: BrowserConfig): (String) -> SessionHost =
             { token -> LiruSessionHost(token, browserConfig) }
