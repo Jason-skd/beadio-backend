@@ -51,7 +51,8 @@ domain (Plan, Course, Video, SupportedSite, Config)
 src/main/kotlin/
 ├── domain/
 │   ├── Plan.kt, Course.kt, Video.kt
-│   └── SupportedSite.kt             # Sealed class; fromName() returns Result<SupportedSite>
+│   ├── SupportedSite.kt             # Sealed class; fromName() returns Result<SupportedSite>
+│   └── InvalidStateException.kt     # Generic state mismatch exception
 ├── infrastructure/
 │   ├── session/
 │   │   ├── SessionHost.kt           # Interface with CoroutineDispatcher
@@ -72,8 +73,8 @@ src/main/kotlin/
 │   └── persistent/
 │       ├── Persistent.kt            # Generic CRUD interface
 │       ├── JsonPersistent.kt        # JSON file persistence
-│       ├── TokenRepository.kt       # Token-specific interface
-│       └── JsonTokenRepository.kt   # data/tokens/{siteName}.json
+│       ├── TokenFile.kt, PlanFile.kt        # Domain-specific interfaces
+│       └── JsonTokenFile.kt, JsonPlanFile.kt # JSON implementations
 ├── service/
 │   ├── session/
 │   │   ├── SessionState.kt              # Sealed: Idle→CheckingToken→Ready/Failed
@@ -86,7 +87,13 @@ src/main/kotlin/
 │       ├── SitePlanCreationState.kt     # Sealed: Idle→FetchingCourses→CoursesReady→FetchingVideos→VideosReady/Failed
 │       ├── SitePlanCreator.kt           # Interface: fetchCourses(), fetchVideos(indices), state
 │       ├── SitePlanCreatorImpl.kt       # State machine implementation
-│       └── SitePlanCreationException.kt # Sealed: CourseFetchFailed, VideoFetchFailed, InvalidState
+│       ├── SitePlanCreationException.kt # Sealed: CourseFetchFailed, VideoFetchFailed
+│       ├── PlanCreationState.kt         # Sealed: Idle→FetchingCourses→AwaitingCourseSelection→...
+│       ├── PlanCreationManager.kt       # Interface: multi-site coordinator
+│       ├── PlanCreationManagerImpl.kt   # Full state machine implementation
+│       ├── PlanCreationManagerFactory.kt     # Interface: create(siteNames) → Result<Manager>
+│       ├── PlanCreationManagerFactoryImpl.kt # Validates sessions, creates Manager
+│       └── PlanCreationException.kt     # Sealed: IndexOutOfBounds/PlanSaveFailed/SiteFetchFailed/SessionsNotReady
 ├── api/
 │   ├── GeneralResponse.kt           # Base sealed interface: message + data
 │   ├── ExceptionResponse.kt         # Extends GeneralResponse with exceptionType
@@ -103,7 +110,10 @@ src/main/kotlin/
 │   └── SessionModule.kt             # Koin module for session components
 └── util/
     ├── logger/                      # CustomException + LogLevel + log()
-    └── deformatDuration/            # "HH:MM:SS" → seconds parser
+    ├── deformatDuration/            # "HH:MM:SS" → seconds parser
+    └── state/
+        ├── State.kt                 # State + FailedState marker interfaces
+        └── AbstractStateMachine.kt  # Base class: transitionTo, requireState, getOrTransitionFailed
 ```
 
 **⏳ To Implement**:
@@ -115,7 +125,6 @@ infrastructure/
 └── videoInvestigator/               # VideoInvestigator, VideoData
 
 service/
-├── PlanCreationManager.kt           # Multi-site coordinator
 └── ExecutionService.kt              # Video playback/progress tracking
 
 api/
@@ -145,7 +154,8 @@ src/test/kotlin/
 │   │   ├── SessionStateMachineContractTest.kt  # State transitions
 │   │   └── SessionsManagerContractTest.kt      # CRUD, concurrent access
 │   └── plan/
-│       └── SitePlanCreatorContractTest.kt      # Plan creation state machine
+│       ├── SitePlanCreatorContractTest.kt      # Plan creation state machine
+│       └── PlanCreationManagerContractTest.kt  # Multi-site coordinator
 └── api/routes/
     └── SessionRoutesContractTest.kt      # HTTP status codes, response DTOs
 ```
@@ -189,10 +199,15 @@ CustomException (abstract)                # message + logLevel + displayName
   │   ├─ SessionAlreadyExistsException       (WARN)
   │   ├─ SessionNotFoundException            (DEBUG)
   │   └─ SessionNotReadyException            (DEBUG)
-  ├─ SitePlanCreationException (sealed)   # Service: plan creation errors
+  ├─ SitePlanCreationException (sealed)   # Service: single-site plan creation errors
   │   ├─ CourseFetchFailed                   (WARN)
-  │   ├─ VideoFetchFailed                    (WARN)
-  │   └─ InvalidStateException               (WARN)
+  │   └─ VideoFetchFailed                    (WARN)
+  ├─ PlanCreationException (sealed)       # Service: multi-site plan creation errors
+  │   ├─ IndexOutOfBoundsException           (DEBUG)
+  │   ├─ PlanSaveFailedException             (WARN)
+  │   ├─ SiteFetchFailedException            (WARN)
+  │   └─ SessionsNotReadyException           (DEBUG)
+  ├─ InvalidStateException                # Domain: generic state mismatch
   └─ SessionRouteException (sealed)       # API: route parameter validation
       └─ UnsupportedSiteException            (DEBUG)
 ```
@@ -213,7 +228,25 @@ SessionRouteException.displayName → SessionRouteExceptionResponse.from() → A
 
 **State machine error handling pattern**:
 - `transitionTo()` automatically logs errors based on `CustomException.logLevel`
-- `getOrTransitionFailed()` and `runOrTransitionFailed()` inline functions eliminate repetitive `getOrElse { transitionTo(Failed); return }` boilerplate
+- `AbstractStateMachine<S>` provides `requireState<T>()`, `getOrTransitionFailed()`, and `runOrTransitionFailed()` to eliminate repetitive boilerplate
+- State/FailedState marker interfaces in `util.state` for consistent state definitions
+
+## State Machine Infrastructure (util/state/)
+
+**AbstractStateMachine<S : State>** base class provides:
+```kotlin
+protected fun transitionTo(newState: S)           // Logs transition, handles Failed states
+protected inline fun <reified T : S> requireState(): Result<T>  // Type-safe state validation
+protected fun getOrTransitionFailed(result: Result<T>, failedFactory): T?  // Handles Result failures
+protected fun runOrTransitionFailed(failedFactory, block): T?  // Handles exceptions
+protected abstract suspend fun cleanup()          // Subclass cleanup hook
+```
+
+**Marker interfaces**:
+- `State` — requires `displayName: String`
+- `FailedState` — extends State, requires `exception: Throwable`
+
+**InvalidStateException** (domain layer) — generic state mismatch exception used by all state machines
 
 ## Domain Model Details (DevDoc Section 3)
 

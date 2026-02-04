@@ -397,15 +397,9 @@ class PlanCreationManagerContractTest {
     ): PlanCreationManagerFactory {
         val sessionsManager = FakeSessionsManager(readySites, authenticatingSites)
 
-        val allSites = readySites + authenticatingSites
-        val fakeCoursePageUrls = allSites.associate { site ->
-            site.name to "https://example.com/${site.name}/courses"
-        }
-
-        val sitePlanCreatorFactory: (String, String, SessionHost) -> SitePlanCreator = { siteName, coursePageUrl, sessionHost ->
+        val sitePlanCreatorFactory: (String, SessionHost) -> SitePlanCreator = { siteName, sessionHost ->
             SitePlanCreatorImpl(
                 siteName = siteName,
-                coursePageUrl = fakeCoursePageUrls[siteName] ?: coursePageUrl,
                 sessionHost = sessionHost,
                 courseFetcher = FakeCourseFetcher(coursesMap[siteName] ?: Result.success(emptyList())),
                 videoFetcher = FakeVideoFetcher(videosMap[siteName] ?: emptyMap())

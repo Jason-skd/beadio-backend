@@ -1,6 +1,7 @@
 package service.plan
 
 import com.microsoft.playwright.Page
+import domain.InvalidStateException
 import domain.Video
 import infrastructure.fetcher.CourseFetcher
 import infrastructure.fetcher.FetchedCourse
@@ -61,7 +62,7 @@ class SitePlanCreatorContractTest {
             val result = creator.fetchCourses()
 
             assertTrue(result.isFailure)
-            assertIs<SitePlanCreationException.InvalidStateException>(result.exceptionOrNull())
+            assertIs<InvalidStateException>(result.exceptionOrNull())
         }
     }
 
@@ -154,7 +155,7 @@ class SitePlanCreatorContractTest {
         val result = creator.fetchVideos(listOf(0))
 
         assertTrue(result.isFailure)
-        assertIs<SitePlanCreationException.InvalidStateException>(result.exceptionOrNull())
+        assertIs<InvalidStateException>(result.exceptionOrNull())
     }
 
     @Test
@@ -367,7 +368,7 @@ class SitePlanCreatorContractTest {
 
     @Test
     fun `InvalidStateException has correct displayName`() {
-        val exception = SitePlanCreationException.InvalidStateException(
+        val exception = InvalidStateException(
             expectedState = "Idle",
             actualState = "CoursesReady"
         )
@@ -419,7 +420,6 @@ class SitePlanCreatorContractTest {
     ): SitePlanCreator {
         val creator = SitePlanCreatorImpl(
             siteName = "TestSite",
-            coursePageUrl = "https://example.com/courses",
             sessionHost = sessionHost,
             courseFetcher = TestCourseFetcher(coursesResult, fetchDelay),
             videoFetcher = TestVideoFetcher(videosResultMap, fetchDelay)
