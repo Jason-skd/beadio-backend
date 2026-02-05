@@ -2,8 +2,8 @@ package com.github.jasonskd.api.routes
 
 import com.github.jasonskd.api.SessionExceptionResponse
 import com.github.jasonskd.api.SessionGeneralResponse
-import com.github.jasonskd.api.SessionRouteException
-import com.github.jasonskd.api.SessionRouteExceptionResponse
+import com.github.jasonskd.api.UnsupportedSiteException
+import com.github.jasonskd.api.UnsupportedSiteResponse
 import domain.SupportedSite
 import io.ktor.http.*
 import io.ktor.server.application.*
@@ -22,7 +22,7 @@ fun Route.sessionRoutes(sessionsManager: SessionsManager) {
 
         // POST /sessions/{siteName}
         post("/{siteName}") {
-            val site = requireSupportedSite { return@post }
+            val site = requireSupportedSite(logger, call) { return@post }
             logger.info { "Creating session for site: ${site.name}" }
 
             sessionsManager.create(site).fold(
@@ -41,7 +41,7 @@ fun Route.sessionRoutes(sessionsManager: SessionsManager) {
 
         // GET /sessions/{siteName}
         get("/{siteName}") {
-            val site = requireSupportedSite { return@get }
+            val site = requireSupportedSite(logger, call) { return@get }
             logger.debug { "Getting session state for site: ${site.name}" }
 
             sessionsManager.getState(site).fold(
@@ -59,7 +59,7 @@ fun Route.sessionRoutes(sessionsManager: SessionsManager) {
 
         // POST /sessions/{siteName}/retry
         post("/{siteName}/retry") {
-            val site = requireSupportedSite { return@post }
+            val site = requireSupportedSite(logger, call) { return@post }
             logger.info { "Retrying session for site: ${site.name}" }
 
             sessionsManager.retry(site).fold(
@@ -87,11 +87,11 @@ fun Route.sessionRoutes(sessionsManager: SessionsManager) {
 
 private suspend fun handleSessionException(logger: mu.KLogger, call: ApplicationCall, ex: Throwable) {
     when (ex) {
-        is SessionRouteException.UnsupportedSiteException -> {
+        is UnsupportedSiteException.UnsupportedSiteException -> {
             logger.log(ex)
             call.respond(
                 HttpStatusCode.BadRequest,
-                SessionRouteExceptionResponse.from(ex)
+                UnsupportedSiteResponse.from(ex)
             )
         }
 
@@ -124,17 +124,13 @@ private suspend fun handleSessionException(logger: mu.KLogger, call: Application
 }
 
 private suspend inline fun RoutingContext.requireSupportedSite(
+    logger: mu.KLogger,
+    call: ApplicationCall,
     onUnsupported: () -> Nothing
 ): SupportedSite {
-    val logger = KotlinLogging.logger {}
     val siteName = call.parameters["siteName"]!!
     return SupportedSite.fromName(siteName) ?: run {
-        val ex = SessionRouteException.UnsupportedSiteException(siteName)
-        logger.log(ex)
-        call.respond(
-            HttpStatusCode.BadRequest,
-            SessionRouteExceptionResponse.from(ex)
-        )
+        handleSessionException(logger, call, UnsupportedSiteException.UnsupportedSiteException(siteName))
         onUnsupported()
     }
 }

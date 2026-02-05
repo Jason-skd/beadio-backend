@@ -3,7 +3,6 @@ package service.plan
 import domain.SupportedSite
 import infrastructure.persistent.PlanFile
 import infrastructure.session.SessionHost
-import service.session.SessionState
 import service.session.SessionsManager
 
 class PlanCreationManagerFactoryImpl(
@@ -11,7 +10,14 @@ class PlanCreationManagerFactoryImpl(
     private val sitePlanCreatorFactory: (String, SessionHost) -> SitePlanCreator,
     private val planFileFactory: (String) -> PlanFile
 ) : PlanCreationManagerFactory {
+
+    private var currentManager: PlanCreationManager? = null
+
     override fun create(sites: List<SupportedSite>): Result<PlanCreationManager> {
+        if (currentManager != null) {
+            return Result.failure(PlanCreationException.ManagerAlreadyExistsException())
+        }
+
         val notReadySites = mutableListOf<SupportedSite>()
         val readySites = mutableMapOf<SupportedSite, SessionHost>()
 
@@ -33,11 +39,24 @@ class PlanCreationManagerFactoryImpl(
             site.name to sitePlanCreatorFactory(site.name, sessionHost)
         }.toMap()
 
-        return Result.success(
-            PlanCreationManagerImpl(
-                creators = creators,
-                planFileFactory = planFileFactory
-            )
+        val manager = PlanCreationManagerImpl(
+            creators = creators,
+            planFileFactory = planFileFactory
         )
+        currentManager = manager
+        return Result.success(manager)
+    }
+
+    override fun getManager(): PlanCreationManager? = currentManager
+
+    override fun getState(): Result<PlanCreationState> {
+        val manager = currentManager
+            ?: return Result.failure(PlanCreationException.ManagerNotFoundException())
+        return Result.success(manager.state.value)
+    }
+
+    override fun close() {
+        currentManager?.close()
+        currentManager = null
     }
 }

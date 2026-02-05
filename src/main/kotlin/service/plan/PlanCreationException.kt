@@ -66,4 +66,24 @@ sealed class PlanCreationException(
         override val logLevel = LogLevel.DEBUG
         override val displayName = "以下网站的 Session 未就绪: ${notReadySites.joinToString(", ") { it.name }}"
     }
+
+    /**
+     * 计划创建管理器已存在异常
+     */
+    class ManagerAlreadyExistsException : PlanCreationException(
+        message = "Plan creation manager already exists"
+    ) {
+        override val logLevel = LogLevel.DEBUG
+        override val displayName = "计划创建器已存在"
+    }
+
+    /**
+     * 计划创建管理器不存在异常
+     */
+    class ManagerNotFoundException : PlanCreationException(
+        message = "Plan creation manager not found"
+    ) {
+        override val logLevel = LogLevel.DEBUG
+        override val displayName = "计划创建器不存在"
+    }
 }

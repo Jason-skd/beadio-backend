@@ -80,8 +80,8 @@ class SessionRoutesContractTest {
         val response = client.post("/sessions/unknown")
 
         assertEquals(HttpStatusCode.BadRequest, response.status)
-        val body = json.decodeFromString<SessionRouteExceptionResponse>(response.bodyAsText())
-        assertEquals(SessionRouteExceptionType.UNSUPPORTED_SITE, body.exceptionType)
+        val body = json.decodeFromString<UnsupportedSiteResponse>(response.bodyAsText())
+        assertEquals(UnsupportedSiteExceptionType.UNSUPPORTED_SITE, body.exceptionType)
     }
 
     // endregion
@@ -211,8 +211,8 @@ class SessionRoutesContractTest {
         val response = client.get("/sessions/invalid")
 
         assertEquals(HttpStatusCode.BadRequest, response.status)
-        val body = json.decodeFromString<SessionRouteExceptionResponse>(response.bodyAsText())
-        assertEquals(SessionRouteExceptionType.UNSUPPORTED_SITE, body.exceptionType)
+        val body = json.decodeFromString<UnsupportedSiteResponse>(response.bodyAsText())
+        assertEquals(UnsupportedSiteExceptionType.UNSUPPORTED_SITE, body.exceptionType)
     }
 
     @Test
@@ -223,8 +223,8 @@ class SessionRoutesContractTest {
         val response = client.post("/sessions/invalid/retry")
 
         assertEquals(HttpStatusCode.BadRequest, response.status)
-        val body = json.decodeFromString<SessionRouteExceptionResponse>(response.bodyAsText())
-        assertEquals(SessionRouteExceptionType.UNSUPPORTED_SITE, body.exceptionType)
+        val body = json.decodeFromString<UnsupportedSiteResponse>(response.bodyAsText())
+        assertEquals(UnsupportedSiteExceptionType.UNSUPPORTED_SITE, body.exceptionType)
     }
 
     // endregion
