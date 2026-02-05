@@ -1,5 +1,6 @@
 package com.github.jasonskd
 
+import di.planModule
 import di.sessionModule
 import io.ktor.serialization.kotlinx.json.*
 import io.ktor.server.application.*
@@ -22,7 +23,7 @@ fun Application.module() {
 
     install(Koin) {
         slf4jLogger()
-        modules(sessionModule)
+        modules(sessionModule, planModule)
     }
 
     configureRouting()
