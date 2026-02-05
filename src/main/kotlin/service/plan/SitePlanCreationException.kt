@@ -34,7 +34,7 @@ sealed class SitePlanCreationException(
         message = "Failed to fetch courses for site: $siteName",
         cause = cause
     ) {
-        override val logLevel = LogLevel.WARN
+        override val logLevel = LogLevel.ERROR
         override val displayName = "收集 $siteName 课程失败"
     }
 
@@ -48,7 +48,7 @@ sealed class SitePlanCreationException(
         message = "Failed to fetch videos for course: $courseName",
         cause = cause
     ) {
-        override val logLevel = LogLevel.WARN
+        override val logLevel = LogLevel.ERROR
         override val displayName = "收集课程 $courseName 的视频失败"
     }
 }

@@ -34,12 +34,14 @@ sealed class PlanGeneralResponse : GeneralResponse<JsonElement?> {
                 state.displayName,
                 json.encodeToJsonElement(state.courses)
             )
+
             is PlanCreationState.FetchingVideos -> Processing(state.displayName)
             is PlanCreationState.AwaitingPlanSave -> Processing(state.displayName)
             is PlanCreationState.Completed -> Ready(
                 state.displayName,
                 json.encodeToJsonElement(state.planName)
             )
+
             is PlanCreationState.Failed -> Failed(state.displayName)
         }
     }

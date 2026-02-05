@@ -108,8 +108,7 @@ abstract class AbstractStateMachine<S : State>(
         CoroutineScope(Dispatchers.Default).launch {
             try {
                 cleanup()
-            }
-            catch (e: Exception) {
+            } catch (e: Exception) {
                 logger.error(e) { "Error during cleanup" }
             }
         }

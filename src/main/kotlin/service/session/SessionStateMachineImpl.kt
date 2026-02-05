@@ -4,15 +4,10 @@ import infrastructure.persistent.TokenFile
 import infrastructure.session.Authenticator
 import infrastructure.session.SessionCreatingException
 import infrastructure.session.SessionHost
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.*
 import mu.KLogger
 import mu.KotlinLogging
 import util.state.AbstractStateMachine
-import kotlin.concurrent.thread
 
 /**
  * SessionStateMachine 实现
@@ -47,7 +42,9 @@ class SessionStateMachineImpl(
             if (savedToken != null) {
                 // 有 token，验证有效性
                 transitionTo(SessionState.ValidatingSession)
-                val isValid = getOrTransitionFailed(validateToken(savedToken), failedStateFactory = { exc -> SessionState.Failed(exc) }) ?: return@launch
+                val isValid = getOrTransitionFailed(
+                    validateToken(savedToken),
+                    failedStateFactory = { exc -> SessionState.Failed(exc) }) ?: return@launch
 
                 if (isValid) {
                     // token 有效，创建 SessionHost
@@ -65,8 +62,9 @@ class SessionStateMachineImpl(
 
             // 无 token 或 token 无效，执行认证
             transitionTo(SessionState.Authenticating)
-            val newToken = getOrTransitionFailed(result = authenticator.authenticate(),
-                failedStateFactory = {exc -> SessionState.Failed(exc)} ) ?: return@launch
+            val newToken = getOrTransitionFailed(
+                result = authenticator.authenticate(),
+                failedStateFactory = { exc -> SessionState.Failed(exc) }) ?: return@launch
 
             // 保存新 token
             tokenFile.update(newToken).getOrElse { error ->

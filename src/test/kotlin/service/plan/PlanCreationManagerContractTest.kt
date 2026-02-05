@@ -443,8 +443,8 @@ class PlanCreationManagerContractTest {
         withTimeout(timeoutMs) {
             manager.state.first { state ->
                 state is PlanCreationState.AwaitingPlanSave ||
-                    state is PlanCreationState.Completed ||
-                    state is PlanCreationState.Failed
+                        state is PlanCreationState.Completed ||
+                        state is PlanCreationState.Failed
             }
         }
     }
@@ -468,6 +468,7 @@ private class FakeSessionsManager(
                 val host = sessionHosts.getOrPut(site) { FakeSessionHost() }
                 Result.success(SessionState.Ready(host))
             }
+
             in authenticatingSites -> Result.success(SessionState.Authenticating)
             else -> Result.failure(RuntimeException("Session not found"))
         }

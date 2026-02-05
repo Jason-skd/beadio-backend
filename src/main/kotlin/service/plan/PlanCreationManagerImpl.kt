@@ -54,11 +54,20 @@ class PlanCreationManagerImpl(
                             completedSites.add(siteName)
                             transitionTo(PlanCreationState.FetchingCourses(completedSites.toList(), creators.size))
                         }
+
                         is SitePlanCreationState.Failed -> {
                             cancelOtherCreators(siteName)
-                            transitionTo(PlanCreationState.Failed(exception = PlanCreationException.SiteFetchFailedException(siteName, terminalState.exception)))
+                            transitionTo(
+                                PlanCreationState.Failed(
+                                    exception = PlanCreationException.SiteFetchFailedException(
+                                        siteName,
+                                        terminalState.exception
+                                    )
+                                )
+                            )
                             return@launch
                         }
+
                         else -> {}
                     }
                 }
@@ -95,7 +104,7 @@ class PlanCreationManagerImpl(
             }
         }
 
-        val initialProgress = selection.mapValues { (siteName, indices) -> 0 to indices.size }
+        val initialProgress = selection.mapValues { (_, indices) -> 0 to indices.size }
         transitionTo(PlanCreationState.FetchingVideos(initialProgress))
 
         scope.launch {
@@ -116,9 +125,17 @@ class PlanCreationManagerImpl(
                     when (terminalState) {
                         is SitePlanCreationState.Failed -> {
                             cancelOtherCreators(siteName)
-                            transitionTo(PlanCreationState.Failed(PlanCreationException.SiteFetchFailedException(siteName, terminalState.exception)))
+                            transitionTo(
+                                PlanCreationState.Failed(
+                                    PlanCreationException.SiteFetchFailedException(
+                                        siteName,
+                                        terminalState.exception
+                                    )
+                                )
+                            )
                             return@launch
                         }
+
                         else -> {}
                     }
                 }

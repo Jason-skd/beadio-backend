@@ -36,7 +36,7 @@ sealed class PlanCreationException(
         message = "Failed to save plan: $planName",
         cause = cause
     ) {
-        override val logLevel = LogLevel.WARN
+        override val logLevel = LogLevel.ERROR
         override val displayName = "保存计划 $planName 失败"
     }
 
@@ -50,7 +50,7 @@ sealed class PlanCreationException(
         message = "Failed to fetch data from site: $siteName",
         cause = cause
     ) {
-        override val logLevel = LogLevel.WARN
+        override val logLevel = LogLevel.ERROR
         override val displayName = "收集 $siteName 数据失败"
     }
 

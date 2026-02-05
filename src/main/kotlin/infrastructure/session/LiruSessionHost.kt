@@ -18,6 +18,7 @@ class LiruSessionHost(
                 AriaRole.MENUITEM,
                 Page.GetByRoleOptions().setName("我的课程")
             ).waitFor(Locator.WaitForOptions().setTimeout(5_000.0))
+            page.close()
             Result.success(Unit)
         } catch (_: TimeoutError) {
             Result.failure(SessionCreatingException.AuthenticationFailedException())

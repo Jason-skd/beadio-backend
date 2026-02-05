@@ -1,17 +1,12 @@
 package service.plan
 
+import com.github.jasonskd.infrastructure.session.SessionRunningException
 import com.microsoft.playwright.Page
 import domain.Course
 import infrastructure.fetcher.CourseFetcher
 import infrastructure.fetcher.VideoFetcher
 import infrastructure.session.SessionHost
-import com.github.jasonskd.infrastructure.session.SessionRunningException
-import domain.InvalidStateException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.*
 import mu.KLogger
 import mu.KotlinLogging
 import util.state.AbstractStateMachine

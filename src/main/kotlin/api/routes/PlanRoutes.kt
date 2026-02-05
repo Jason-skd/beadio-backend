@@ -1,12 +1,6 @@
 package com.github.jasonskd.api.routes
 
-import com.github.jasonskd.api.CreatePlanRequest
-import com.github.jasonskd.api.FetchVideosRequest
-import com.github.jasonskd.api.PlanExceptionResponse
-import com.github.jasonskd.api.PlanGeneralResponse
-import com.github.jasonskd.api.SavePlanRequest
-import com.github.jasonskd.api.UnsupportedSiteException
-import com.github.jasonskd.api.UnsupportedSiteResponse
+import com.github.jasonskd.api.*
 import domain.InvalidStateException
 import domain.SupportedSite
 import io.ktor.http.*
@@ -14,11 +8,9 @@ import io.ktor.server.application.*
 import io.ktor.server.request.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
-import kotlinx.serialization.Serializable
 import mu.KotlinLogging
 import service.plan.PlanCreationException
 import service.plan.PlanCreationManagerFactory
-import service.plan.PlanCreationState
 import util.logger.log
 
 fun Route.planRoutes(factory: PlanCreationManagerFactory) {

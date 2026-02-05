@@ -8,5 +8,4 @@ class JsonPlanFile(
 ) : PlanFile, JsonPersistent<Plan>(
     serializer = Plan.serializer(),
     path = Path("data/plans/$planName.json")
-) {
-}
+)
