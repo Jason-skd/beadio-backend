@@ -19,3 +19,9 @@ data class FetchVideosRequest(val selection: Map<String, List<Int>>)
  */
 @Serializable
 data class SavePlanRequest(val planName: String)
+
+/**
+ * Request body for DELETE /plans
+ */
+@Serializable
+data class DeletePlanRequest(val planName: String)

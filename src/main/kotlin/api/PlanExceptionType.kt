@@ -14,5 +14,7 @@ enum class PlanExceptionType : ExceptionType {
     COURSE_FETCH_FAILED,
     VIDEO_FETCH_FAILED,
     // InvalidStateException
-    INVALID_STATE
+    INVALID_STATE,
+    // PlansManager 层
+    PLAN_NOT_FOUND
 }

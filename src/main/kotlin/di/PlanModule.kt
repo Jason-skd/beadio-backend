@@ -8,12 +8,22 @@ import org.koin.core.parameter.parametersOf
 import org.koin.dsl.module
 import service.plan.PlanCreationManagerFactory
 import service.plan.PlanCreationManagerFactoryImpl
+import service.plan.PlansManager
+import service.plan.PlansManagerImpl
 import service.plan.SitePlanCreatorImpl
 import service.session.SessionsManager
 
 val planModule = module {
     factory<PlanFile> { (planName: String) ->
         JsonPlanFile(planName)
+    }
+
+    single<PlansManager> {
+        PlansManagerImpl(
+            planFileFactory = { planName: String ->
+                get<PlanFile> { parametersOf(planName) }
+            }
+        )
     }
 
     single<PlanCreationManagerFactory> {

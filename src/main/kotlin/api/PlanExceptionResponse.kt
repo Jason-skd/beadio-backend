@@ -3,6 +3,7 @@ package api
 import domain.InvalidStateException
 import kotlinx.serialization.Serializable
 import service.plan.PlanCreationException
+import service.plan.PlanNotFoundException
 import service.plan.SitePlanCreationException
 
 @Serializable
@@ -50,6 +51,13 @@ data class PlanExceptionResponse(
             return PlanExceptionResponse(
                 message = ex.displayName,
                 exceptionType = PlanExceptionType.INVALID_STATE
+            )
+        }
+
+        fun from(ex: PlanNotFoundException): PlanExceptionResponse {
+            return PlanExceptionResponse(
+                message = ex.displayName,
+                exceptionType = PlanExceptionType.PLAN_NOT_FOUND
             )
         }
     }

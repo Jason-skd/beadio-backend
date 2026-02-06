@@ -1,4 +1,5 @@
 import api.routes.planRoutes
+import api.routes.plansRoutes
 import api.routes.sessionRoutes
 import api.routes.sitesRoutes
 import io.ktor.server.application.*
@@ -6,11 +7,13 @@ import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import org.koin.ktor.ext.inject
 import service.plan.PlanCreationManagerFactory
+import service.plan.PlansManager
 import service.session.SessionsManager
 
 fun Application.configureRouting() {
     val sessionsManager by inject<SessionsManager>()
     val planCreationManagerFactory by inject<PlanCreationManagerFactory>()
+    val plansManager by inject<PlansManager>()
 
     routing {
         get("/") {
@@ -19,6 +22,7 @@ fun Application.configureRouting() {
 
         sessionRoutes(sessionsManager)
         planRoutes(planCreationManagerFactory)
+        plansRoutes(plansManager)
         sitesRoutes()
     }
 }

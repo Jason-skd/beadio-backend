@@ -1,6 +1,7 @@
 package api.routes
 
 import api.CreatePlanRequest
+import api.DeletePlanRequest
 import api.FetchVideosRequest
 import api.PlanExceptionResponse
 import api.PlanGeneralResponse
@@ -18,6 +19,8 @@ import mu.KLogger
 import mu.KotlinLogging
 import service.plan.PlanCreationException
 import service.plan.PlanCreationManagerFactory
+import service.plan.PlanNotFoundException
+import service.plan.PlansManager
 import service.plan.SitePlanCreationException
 import util.logger.log
 
@@ -161,6 +164,32 @@ fun Route.planRoutes(factory: PlanCreationManagerFactory) {
     }
 }
 
+fun Route.plansRoutes(plansManager: PlansManager) {
+    val logger = KotlinLogging.logger {}
+
+    route("/plans") {
+        // GET /plans - 获取所有计划名称
+        get {
+            val names = plansManager.getAllPlanNames()
+            call.respond(HttpStatusCode.OK, names)
+        }
+
+        // DELETE /plans - 删除计划
+        delete {
+            val request = call.receive<DeletePlanRequest>()
+
+            plansManager.deletePlan(request.planName).fold(
+                onSuccess = {
+                    call.respond(HttpStatusCode.OK)
+                },
+                onFailure = { ex ->
+                    handlePlanException(logger, call, ex)
+                }
+            )
+        }
+    }
+}
+
 private suspend fun handlePlanException(logger: KLogger, call: ApplicationCall, ex: Throwable) {
     when (ex) {
         is UnsupportedSiteException.UnsupportedSiteException -> {
@@ -232,6 +261,14 @@ private suspend fun handlePlanException(logger: KLogger, call: ApplicationCall, 
             logger.log(ex)
             call.respond(
                 HttpStatusCode.InternalServerError,
+                PlanExceptionResponse.from(ex)
+            )
+        }
+
+        is PlanNotFoundException -> {
+            logger.log(ex)
+            call.respond(
+                HttpStatusCode.NotFound,
                 PlanExceptionResponse.from(ex)
             )
         }
