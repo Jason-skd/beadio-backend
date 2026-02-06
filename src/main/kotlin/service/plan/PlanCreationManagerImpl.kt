@@ -48,28 +48,16 @@ class PlanCreationManagerImpl(
                         state is SitePlanCreationState.CoursesReady || state is SitePlanCreationState.Failed
                     }
 
-                    when (terminalState) {
-                        is SitePlanCreationState.CoursesReady -> {
-                            results[siteName] = terminalState.courses
-                            completedSites.add(siteName)
-                            transitionTo(PlanCreationState.FetchingCourses(completedSites.toList(), creators.size))
-                        }
-
-                        is SitePlanCreationState.Failed -> {
-                            cancelOtherCreators(siteName)
-                            transitionTo(
-                                PlanCreationState.Failed(
-                                    exception = PlanCreationException.SiteFetchFailedException(
-                                        siteName,
-                                        terminalState.exception
-                                    )
-                                )
-                            )
-                            return@launch
-                        }
-
-                        else -> {}
+                    if (terminalState is SitePlanCreationState.Failed) {
+                        cancelOtherCreators(siteName)
+                        transitionTo(PlanCreationState.Failed(terminalState.exception))
+                        return@launch
                     }
+
+                    terminalState as SitePlanCreationState.CoursesReady
+                    results[siteName] = terminalState.courses
+                    completedSites.add(siteName)
+                    transitionTo(PlanCreationState.FetchingCourses(completedSites.toList(), creators.size))
                 }
 
                 transitionTo(PlanCreationState.AwaitingCourseSelection(results))
@@ -84,25 +72,8 @@ class PlanCreationManagerImpl(
     }
 
     override fun fetchVideos(selection: Map<String, List<Int>>): Result<Unit> {
-        val currentState = requireState<PlanCreationState.AwaitingCourseSelection>()
+        requireState<PlanCreationState.AwaitingCourseSelection>()
             .getOrElse { return Result.failure(it) }
-
-        // 验证索引
-        for ((siteName, indices) in selection) {
-            // api层务必保证传入的 siteName 是有效的
-            val courses = currentState.courses[siteName]!!
-            for (index in indices) {
-                if (index !in courses.indices) {
-                    return Result.failure(
-                        PlanCreationException.IndexOutOfBoundsException(
-                            siteName = siteName,
-                            index = index,
-                            size = courses.size
-                        )
-                    )
-                }
-            }
-        }
 
         val initialProgress = selection.mapValues { (_, indices) -> 0 to indices.size }
         transitionTo(PlanCreationState.FetchingVideos(initialProgress))
@@ -111,7 +82,11 @@ class PlanCreationManagerImpl(
             try {
                 // 启动所有网站的视频收集
                 for ((siteName, indices) in selection) {
-                    creators[siteName]?.fetchVideos(indices)
+                    val creator = creators[siteName]!!
+                    getOrTransitionFailed(creator.fetchVideos(indices)) {
+                        cancelOtherCreators(siteName)
+                        PlanCreationState.Failed(it)
+                    } ?: return@launch
                 }
 
                 // 等待所有网站完成
@@ -122,21 +97,10 @@ class PlanCreationManagerImpl(
                         state is SitePlanCreationState.VideosReady || state is SitePlanCreationState.Failed
                     }
 
-                    when (terminalState) {
-                        is SitePlanCreationState.Failed -> {
-                            cancelOtherCreators(siteName)
-                            transitionTo(
-                                PlanCreationState.Failed(
-                                    PlanCreationException.SiteFetchFailedException(
-                                        siteName,
-                                        terminalState.exception
-                                    )
-                                )
-                            )
-                            return@launch
-                        }
-
-                        else -> {}
+                    if (terminalState is SitePlanCreationState.Failed) {
+                        cancelOtherCreators(siteName)
+                        transitionTo(PlanCreationState.Failed(terminalState.exception))
+                        return@launch
                     }
                 }
 

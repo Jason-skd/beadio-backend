@@ -1,27 +1,47 @@
-package com.github.jasonskd.api
+package api
 
 import domain.InvalidStateException
 import kotlinx.serialization.Serializable
 import service.plan.PlanCreationException
+import service.plan.SitePlanCreationException
 
 @Serializable
 data class PlanExceptionResponse(
     override val message: String,
-    override val exceptionType: PlanExceptionType
-) : ExceptionResponse<Unit> {
-    override val data: Unit? get() = null
+    override val exceptionType: PlanExceptionType,
+    override val data: List<String>? = null
+) : ExceptionResponse<List<String>> {
 
     companion object {
         fun from(ex: PlanCreationException): PlanExceptionResponse {
+            return when (ex) {
+                is PlanCreationException.SessionsNotReadyException -> PlanExceptionResponse(
+                    message = ex.displayName,
+                    exceptionType = PlanExceptionType.SESSIONS_NOT_READY,
+                    data = ex.notReadySites.map { it.name }
+                )
+                is PlanCreationException.ManagerAlreadyExistsException -> PlanExceptionResponse(
+                    message = ex.displayName,
+                    exceptionType = PlanExceptionType.MANAGER_ALREADY_EXISTS
+                )
+                is PlanCreationException.ManagerNotFoundException -> PlanExceptionResponse(
+                    message = ex.displayName,
+                    exceptionType = PlanExceptionType.MANAGER_NOT_FOUND
+                )
+                is PlanCreationException.PlanSaveFailedException -> PlanExceptionResponse(
+                    message = ex.displayName,
+                    exceptionType = PlanExceptionType.PLAN_SAVE_FAILED
+                )
+            }
+        }
+
+        fun from(ex: SitePlanCreationException): PlanExceptionResponse {
             return PlanExceptionResponse(
                 message = ex.displayName,
                 exceptionType = when (ex) {
-                    is PlanCreationException.ManagerAlreadyExistsException -> PlanExceptionType.MANAGER_ALREADY_EXISTS
-                    is PlanCreationException.ManagerNotFoundException -> PlanExceptionType.MANAGER_NOT_FOUND
-                    is PlanCreationException.SessionsNotReadyException -> PlanExceptionType.SESSIONS_NOT_READY
-                    is PlanCreationException.IndexOutOfBoundsException -> PlanExceptionType.INDEX_OUT_OF_BOUNDS
-                    is PlanCreationException.PlanSaveFailedException -> PlanExceptionType.PLAN_SAVE_FAILED
-                    is PlanCreationException.SiteFetchFailedException -> PlanExceptionType.SITE_FETCH_FAILED
+                    is SitePlanCreationException.IndexOutOfBoundsException -> PlanExceptionType.INDEX_OUT_OF_BOUNDS
+                    is SitePlanCreationException.CourseFetchFailedException -> PlanExceptionType.COURSE_FETCH_FAILED
+                    is SitePlanCreationException.VideoFetchFailedException -> PlanExceptionType.VIDEO_FETCH_FAILED
                 }
             )
         }

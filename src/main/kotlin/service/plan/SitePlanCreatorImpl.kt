@@ -33,18 +33,15 @@ class SitePlanCreatorImpl(
     private val pages = mutableListOf<Page>()
 
     override fun fetchCourses(): Result<Unit> {
-        requireState<SitePlanCreationState.Idle>().onFailure { return Result.failure(it) }
+        requireState<SitePlanCreationState.Idle>().getOrElse { return Result.failure(it) }
 
         scope.launch {
             transitionTo(SitePlanCreationState.FetchingCourses)
 
             val page = requestPage() ?: return@launch
 
-            val courses = getOrTransitionFailed(
-                courseFetcher.fetch(page, siteName)
-            ) {
-                val ex = SitePlanCreationException.CourseFetchFailedException(siteName, it)
-                SitePlanCreationState.Failed(ex.displayName, ex)
+            val courses = getOrTransitionFailed(courseFetcher.fetch(page, siteName)) {
+                SitePlanCreationException.CourseFetchFailedException(siteName, it).toFailed()
             } ?: return@launch
 
             transitionTo(SitePlanCreationState.CoursesReady(courses))
@@ -79,11 +76,8 @@ class SitePlanCreatorImpl(
             for ((index, fetchedCourse) in selectedCourses.withIndex()) {
                 val page = requestPage(fetchedCourse.url) ?: return@launch
 
-                val videos = getOrTransitionFailed(
-                    videoFetcher.fetch(page, fetchedCourse.name)
-                ) {
-                    val ex = SitePlanCreationException.VideoFetchFailedException(fetchedCourse.name, it)
-                    SitePlanCreationState.Failed(ex.displayName, ex)
+                val videos = getOrTransitionFailed(videoFetcher.fetch(page, fetchedCourse.name)) {
+                    SitePlanCreationException.VideoFetchFailedException(fetchedCourse.name, it).toFailed()
                 } ?: return@launch
 
                 courses.add(
@@ -113,10 +107,13 @@ class SitePlanCreatorImpl(
 
     private fun requestPage(url: String? = null): Page? {
         val page = getOrTransitionFailed(sessionHost.newPage(url)) {
-            val ex = SessionRunningException.CreatingNewPageException()
-            SitePlanCreationState.Failed(ex.displayName, ex)
+            SessionRunningException.CreatingNewPageException().toFailed()
         } ?: return null
         pages.add(page)
         return page
     }
+
+    private fun SitePlanCreationException.toFailed() = SitePlanCreationState.Failed(displayName, this)
+
+    private fun SessionRunningException.toFailed() = SitePlanCreationState.Failed(displayName, this)
 }

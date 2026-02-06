@@ -1,3 +1,3 @@
-package com.github.jasonskd.api
+package api
 
 interface ExceptionType

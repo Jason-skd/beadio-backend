@@ -1,7 +1,10 @@
 package api.routes
 
-import com.github.jasonskd.api.*
-import com.github.jasonskd.api.routes.planRoutes
+import api.PlanExceptionResponse
+import api.PlanExceptionType
+import api.PlanGeneralResponse
+import api.UnsupportedSiteExceptionType
+import api.UnsupportedSiteResponse
 import domain.InvalidStateException
 import domain.SupportedSite
 import infrastructure.fetcher.FetchedCourse
@@ -21,6 +24,7 @@ import service.plan.PlanCreationException
 import service.plan.PlanCreationManager
 import service.plan.PlanCreationManagerFactory
 import service.plan.PlanCreationState
+import service.plan.SitePlanCreationException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -319,7 +323,7 @@ class PlanRoutesContractTest {
     fun `POST plans_new_videos returns 400 when index out of bounds`() = testApplication {
         val manager = FakePlanCreationManager().apply {
             fetchVideosBehavior = {
-                Result.failure(PlanCreationException.IndexOutOfBoundsException("liru", 10, 3))
+                Result.failure(SitePlanCreationException.IndexOutOfBoundsException(10, 3))
             }
         }
         val factory = FakePlanCreationManagerFactory().apply {

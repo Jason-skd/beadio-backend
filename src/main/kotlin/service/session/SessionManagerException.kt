@@ -1,6 +1,6 @@
 package service.session
 
-import com.github.jasonskd.api.SessionExceptionType
+import api.SessionExceptionType
 import domain.SupportedSite
 import util.logger.CustomException
 import util.logger.LogLevel

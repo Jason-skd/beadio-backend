@@ -1,4 +1,4 @@
-package com.github.jasonskd.api
+package api
 
 import kotlinx.serialization.Serializable
 

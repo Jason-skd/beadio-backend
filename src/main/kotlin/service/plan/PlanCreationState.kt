@@ -57,6 +57,7 @@ sealed class PlanCreationState : State {
         override val displayName: String
             get() = when (exception) {
                 is PlanCreationException -> exception.displayName
+                is SitePlanCreationException -> exception.displayName
                 else -> exception.message ?: "未知错误"
             }
     }

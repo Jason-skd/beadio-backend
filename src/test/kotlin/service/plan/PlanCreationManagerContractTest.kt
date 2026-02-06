@@ -195,7 +195,7 @@ class PlanCreationManagerContractTest {
     }
 
     @Test
-    fun `GWT 3-4 fetchVideos returns failure with IndexOutOfBoundsException when index out of bounds`() {
+    fun `GWT 3-4 fetchVideos transitions to Failed with IndexOutOfBoundsException when index out of bounds`() {
         runBlocking {
             val courses = listOf(FetchedCourse("Math", "url1"))
             val manager = createManagerFromFactory(
@@ -206,10 +206,11 @@ class PlanCreationManagerContractTest {
             manager.fetchAllCourses()
             waitForState<PlanCreationState.AwaitingCourseSelection>(manager)
 
-            val result = manager.fetchVideos(mapOf("Liru" to listOf(5)))
+            manager.fetchVideos(mapOf("Liru" to listOf(5)))
 
-            assertTrue(result.isFailure)
-            assertIs<PlanCreationException.IndexOutOfBoundsException>(result.exceptionOrNull())
+            waitForState<PlanCreationState.Failed>(manager)
+            val failedState = manager.state.value as PlanCreationState.Failed
+            assertIs<SitePlanCreationException.IndexOutOfBoundsException>(failedState.exception)
         }
     }
 
@@ -343,19 +344,6 @@ class PlanCreationManagerContractTest {
     }
 
     @Test
-    fun `GWT 7-2 IndexOutOfBoundsException has correct displayName`() {
-        val exception = PlanCreationException.IndexOutOfBoundsException(
-            siteName = "Liru",
-            index = 5,
-            size = 2
-        )
-
-        assertTrue(exception.displayName.contains("Liru"))
-        assertTrue(exception.displayName.contains("5"))
-        assertTrue(exception.displayName.contains("2"))
-    }
-
-    @Test
     fun `GWT 7-3 PlanSaveFailedException has correct displayName`() {
         val exception = PlanCreationException.PlanSaveFailedException(
             planName = "MyPlan",
@@ -363,16 +351,6 @@ class PlanCreationManagerContractTest {
         )
 
         assertTrue(exception.displayName.contains("MyPlan"))
-    }
-
-    @Test
-    fun `GWT 7-4 SiteFetchFailedException has correct displayName`() {
-        val exception = PlanCreationException.SiteFetchFailedException(
-            siteName = "Liru",
-            cause = RuntimeException("error")
-        )
-
-        assertTrue(exception.displayName.contains("Liru"))
     }
 
     @Test

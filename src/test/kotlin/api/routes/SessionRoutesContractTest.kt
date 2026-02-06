@@ -1,7 +1,10 @@
 package api.routes
 
-import com.github.jasonskd.api.*
-import com.github.jasonskd.api.routes.sessionRoutes
+import api.SessionExceptionResponse
+import api.SessionExceptionType
+import api.SessionGeneralResponse
+import api.UnsupportedSiteExceptionType
+import api.UnsupportedSiteResponse
 import domain.SupportedSite
 import infrastructure.session.SessionHost
 import io.ktor.client.request.*

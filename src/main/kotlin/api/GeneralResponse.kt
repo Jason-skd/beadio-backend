@@ -1,4 +1,4 @@
-package com.github.jasonskd.api
+package api
 
 sealed interface GeneralResponse<T> {
     val message: String?

@@ -1,6 +1,12 @@
-package com.github.jasonskd.api.routes
+package api.routes
 
-import com.github.jasonskd.api.*
+import api.CreatePlanRequest
+import api.FetchVideosRequest
+import api.PlanExceptionResponse
+import api.PlanGeneralResponse
+import api.SavePlanRequest
+import api.UnsupportedSiteException
+import api.UnsupportedSiteResponse
 import domain.InvalidStateException
 import domain.SupportedSite
 import io.ktor.http.*
@@ -8,9 +14,11 @@ import io.ktor.server.application.*
 import io.ktor.server.request.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
+import mu.KLogger
 import mu.KotlinLogging
 import service.plan.PlanCreationException
 import service.plan.PlanCreationManagerFactory
+import service.plan.SitePlanCreationException
 import util.logger.log
 
 fun Route.planRoutes(factory: PlanCreationManagerFactory) {
@@ -21,7 +29,6 @@ fun Route.planRoutes(factory: PlanCreationManagerFactory) {
         // POST /plans/new - 创建 Manager
         post {
             val request = call.receive<CreatePlanRequest>()
-            logger.info { "Creating plan creation manager for sites: ${request.sites}" }
 
             val sites = mutableListOf<SupportedSite>()
             for (siteName in request.sites) {
@@ -35,7 +42,6 @@ fun Route.planRoutes(factory: PlanCreationManagerFactory) {
 
             factory.create(sites).fold(
                 onSuccess = {
-                    logger.debug { "Plan creation manager created successfully" }
                     call.respond(
                         HttpStatusCode.OK,
                         PlanGeneralResponse.from(it.state.value)
@@ -49,7 +55,6 @@ fun Route.planRoutes(factory: PlanCreationManagerFactory) {
 
         // GET /plans/new - 获取状态
         get {
-            logger.debug { "Getting plan creation state" }
 
             factory.getState().fold(
                 onSuccess = { state ->
@@ -66,7 +71,6 @@ fun Route.planRoutes(factory: PlanCreationManagerFactory) {
 
         // POST /plans/new/courses - 收集课程
         post("/courses") {
-            logger.info { "Triggering course fetch" }
 
             val manager = factory.getManager()
             if (manager == null) {
@@ -96,7 +100,6 @@ fun Route.planRoutes(factory: PlanCreationManagerFactory) {
         // POST /plans/new/videos - 收集视频
         post("/videos") {
             val request = call.receive<FetchVideosRequest>()
-            logger.info { "Triggering video fetch with selection: ${request.selection}" }
 
             val manager = factory.getManager()
             if (manager == null) {
@@ -111,7 +114,6 @@ fun Route.planRoutes(factory: PlanCreationManagerFactory) {
 
             manager.fetchVideos(request.selection).fold(
                 onSuccess = {
-                    logger.debug { "Video fetch initiated" }
                     call.respond(
                         HttpStatusCode.OK,
                         PlanGeneralResponse.from(manager.state.value)
@@ -126,7 +128,6 @@ fun Route.planRoutes(factory: PlanCreationManagerFactory) {
         // PUT /plans/new - 保存计划
         put {
             val request = call.receive<SavePlanRequest>()
-            logger.info { "Saving plan: ${request.planName}" }
 
             val manager = factory.getManager()
             if (manager == null) {
@@ -141,7 +142,6 @@ fun Route.planRoutes(factory: PlanCreationManagerFactory) {
 
             manager.savePlan(request.planName).fold(
                 onSuccess = {
-                    logger.debug { "Plan saved successfully: ${request.planName}" }
                     call.respond(
                         HttpStatusCode.OK,
                         PlanGeneralResponse.from(manager.state.value)
@@ -155,14 +155,13 @@ fun Route.planRoutes(factory: PlanCreationManagerFactory) {
 
         // DELETE /plans/new - 关闭
         delete {
-            logger.info { "Closing plan creation manager" }
             factory.close()
             call.respond(HttpStatusCode.OK)
         }
     }
 }
 
-private suspend fun handlePlanException(logger: mu.KLogger, call: ApplicationCall, ex: Throwable) {
+private suspend fun handlePlanException(logger: KLogger, call: ApplicationCall, ex: Throwable) {
     when (ex) {
         is UnsupportedSiteException.UnsupportedSiteException -> {
             logger.log(ex)
@@ -196,22 +195,6 @@ private suspend fun handlePlanException(logger: mu.KLogger, call: ApplicationCal
             )
         }
 
-        is InvalidStateException -> {
-            logger.log(ex)
-            call.respond(
-                HttpStatusCode.Conflict,
-                PlanExceptionResponse.from(ex)
-            )
-        }
-
-        is PlanCreationException.IndexOutOfBoundsException -> {
-            logger.log(ex)
-            call.respond(
-                HttpStatusCode.BadRequest,
-                PlanExceptionResponse.from(ex)
-            )
-        }
-
         is PlanCreationException.PlanSaveFailedException -> {
             logger.log(ex)
             call.respond(
@@ -220,7 +203,32 @@ private suspend fun handlePlanException(logger: mu.KLogger, call: ApplicationCal
             )
         }
 
-        is PlanCreationException.SiteFetchFailedException -> {
+        is InvalidStateException -> {
+            logger.log(ex)
+            call.respond(
+                HttpStatusCode.Conflict,
+                PlanExceptionResponse.from(ex)
+            )
+        }
+
+        // SitePlanCreationException 穿透
+        is SitePlanCreationException.IndexOutOfBoundsException -> {
+            logger.log(ex)
+            call.respond(
+                HttpStatusCode.BadRequest,
+                PlanExceptionResponse.from(ex)
+            )
+        }
+
+        is SitePlanCreationException.CourseFetchFailedException -> {
+            logger.log(ex)
+            call.respond(
+                HttpStatusCode.InternalServerError,
+                PlanExceptionResponse.from(ex)
+            )
+        }
+
+        is SitePlanCreationException.VideoFetchFailedException -> {
             logger.log(ex)
             call.respond(
                 HttpStatusCode.InternalServerError,

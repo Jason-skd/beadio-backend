@@ -1,11 +1,12 @@
-package com.github.jasonskd.api
+package api
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.encodeToJsonElement
 import service.plan.PlanCreationState
 
-private val json = kotlinx.serialization.json.Json
+private val json = Json
 
 @Serializable
 sealed class PlanGeneralResponse : GeneralResponse<JsonElement?> {

@@ -1,14 +1,15 @@
-package com.github.jasonskd.api.routes
+package api.routes
 
-import com.github.jasonskd.api.SessionExceptionResponse
-import com.github.jasonskd.api.SessionGeneralResponse
-import com.github.jasonskd.api.UnsupportedSiteException
-import com.github.jasonskd.api.UnsupportedSiteResponse
+import api.SessionExceptionResponse
+import api.SessionGeneralResponse
+import api.UnsupportedSiteException
+import api.UnsupportedSiteResponse
 import domain.SupportedSite
 import io.ktor.http.*
 import io.ktor.server.application.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
+import mu.KLogger
 import mu.KotlinLogging
 import service.session.SessionManagerException
 import service.session.SessionState
@@ -23,7 +24,6 @@ fun Route.sessionRoutes(sessionsManager: SessionsManager) {
         // POST /sessions/{siteName}
         post("/{siteName}") {
             val site = requireSupportedSite(logger, call) { return@post }
-            logger.info { "Creating session for site: ${site.name}" }
 
             sessionsManager.create(site).fold(
                 onSuccess = {
@@ -42,7 +42,6 @@ fun Route.sessionRoutes(sessionsManager: SessionsManager) {
         // GET /sessions/{siteName}
         get("/{siteName}") {
             val site = requireSupportedSite(logger, call) { return@get }
-            logger.debug { "Getting session state for site: ${site.name}" }
 
             sessionsManager.getState(site).fold(
                 onSuccess = { state ->
@@ -60,7 +59,6 @@ fun Route.sessionRoutes(sessionsManager: SessionsManager) {
         // POST /sessions/{siteName}/retry
         post("/{siteName}/retry") {
             val site = requireSupportedSite(logger, call) { return@post }
-            logger.info { "Retrying session for site: ${site.name}" }
 
             sessionsManager.retry(site).fold(
                 onSuccess = {
@@ -78,14 +76,13 @@ fun Route.sessionRoutes(sessionsManager: SessionsManager) {
 
         // DELETE /sessions
         delete {
-            logger.info { "Closing all sessions" }
             sessionsManager.close()
             call.respond(HttpStatusCode.OK)
         }
     }
 }
 
-private suspend fun handleSessionException(logger: mu.KLogger, call: ApplicationCall, ex: Throwable) {
+private suspend fun handleSessionException(logger: KLogger, call: ApplicationCall, ex: Throwable) {
     when (ex) {
         is UnsupportedSiteException.UnsupportedSiteException -> {
             logger.log(ex)
@@ -124,7 +121,7 @@ private suspend fun handleSessionException(logger: mu.KLogger, call: Application
 }
 
 private suspend inline fun RoutingContext.requireSupportedSite(
-    logger: mu.KLogger,
+    logger: KLogger,
     call: ApplicationCall,
     onUnsupported: () -> Nothing
 ): SupportedSite {

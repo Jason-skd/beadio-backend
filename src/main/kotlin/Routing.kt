@@ -1,7 +1,6 @@
-package com.github.jasonskd
-
-import com.github.jasonskd.api.routes.planRoutes
-import com.github.jasonskd.api.routes.sessionRoutes
+import api.routes.planRoutes
+import api.routes.sessionRoutes
+import api.routes.sitesRoutes
 import io.ktor.server.application.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
@@ -20,5 +19,6 @@ fun Application.configureRouting() {
 
         sessionRoutes(sessionsManager)
         planRoutes(planCreationManagerFactory)
+        sitesRoutes()
     }
 }
