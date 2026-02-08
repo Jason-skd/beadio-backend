@@ -4,6 +4,8 @@ import domain.SupportedSite
 import infrastructure.persistent.PlanFile
 import infrastructure.session.SessionHost
 import service.session.SessionsManager
+import util.sessionsCheck.SessionsNotReadyException
+import util.sessionsCheck.sessionsCheck
 
 class PlanCreationManagerFactoryImpl(
     private val sessionsManager: SessionsManager,
@@ -18,21 +20,8 @@ class PlanCreationManagerFactoryImpl(
             return Result.failure(PlanCreationException.ManagerAlreadyExistsException())
         }
 
-        val notReadySites = mutableListOf<SupportedSite>()
-        val readySites = mutableMapOf<SupportedSite, SessionHost>()
-
-        for (site in sites) {
-            val sessionHost = sessionsManager.getSessionHost(site).getOrElse {
-                notReadySites.add(site)
-                continue
-            }
-
-            readySites[site] = sessionHost
-        }
-
-        if (notReadySites.isNotEmpty()) {
-            return Result.failure(PlanCreationException.SessionsNotReadyException(notReadySites))
-        }
+        val readySites = sessionsCheck(sessionsManager, sites.map { it.name })
+            .getOrElse { return Result.failure(it) }
 
         // 全部就绪，创建 Manager 并初始化 Creators
         val creators = readySites.map { (site, sessionHost) ->

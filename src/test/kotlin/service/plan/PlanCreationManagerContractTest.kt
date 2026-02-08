@@ -15,6 +15,7 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 import service.session.SessionState
 import service.session.SessionsManager
+import util.sessionsCheck.SessionsNotReadyException
 import java.lang.reflect.Proxy
 import kotlin.test.*
 
@@ -56,7 +57,7 @@ class PlanCreationManagerContractTest {
         val result = factory.create(listOf(SupportedSite.Liru))
 
         assertTrue(result.isFailure)
-        val exception = assertIs<PlanCreationException.SessionsNotReadyException>(result.exceptionOrNull())
+        val exception = assertIs<SessionsNotReadyException>(result.exceptionOrNull())
         assertEquals(listOf(SupportedSite.Liru), exception.notReadySites)
     }
 
@@ -67,7 +68,7 @@ class PlanCreationManagerContractTest {
         val result = factory.create(listOf(SupportedSite.Liru))
 
         assertTrue(result.isFailure)
-        val exception = assertIs<PlanCreationException.SessionsNotReadyException>(result.exceptionOrNull())
+        val exception = assertIs<SessionsNotReadyException>(result.exceptionOrNull())
         assertEquals(listOf(SupportedSite.Liru), exception.notReadySites)
     }
 
@@ -355,7 +356,7 @@ class PlanCreationManagerContractTest {
 
     @Test
     fun `GWT 7-5 SessionsNotReadyException has correct displayName`() {
-        val exception = PlanCreationException.SessionsNotReadyException(
+        val exception = SessionsNotReadyException(
             notReadySites = listOf(SupportedSite.Liru)
         )
 

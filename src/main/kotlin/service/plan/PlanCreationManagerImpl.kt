@@ -49,7 +49,7 @@ class PlanCreationManagerImpl(
                     }
 
                     if (terminalState is SitePlanCreationState.Failed) {
-                        cancelOtherCreators(siteName)
+                        creators.values.forEach { it.close() }
                         transitionTo(PlanCreationState.Failed(terminalState.exception))
                         return@launch
                     }
@@ -84,7 +84,7 @@ class PlanCreationManagerImpl(
                 for ((siteName, indices) in selection) {
                     val creator = creators[siteName]!!
                     getOrTransitionFailed(creator.fetchVideos(indices)) {
-                        cancelOtherCreators(siteName)
+                        creators.values.forEach { it.close() }
                         PlanCreationState.Failed(it)
                     } ?: return@launch
                 }
@@ -98,7 +98,7 @@ class PlanCreationManagerImpl(
                     }
 
                     if (terminalState is SitePlanCreationState.Failed) {
-                        cancelOtherCreators(siteName)
+                        creators.values.forEach { it.close() }
                         transitionTo(PlanCreationState.Failed(terminalState.exception))
                         return@launch
                     }
@@ -145,16 +145,7 @@ class PlanCreationManagerImpl(
 
     override suspend fun cleanup() {
         scope.cancel()
-
         scope.coroutineContext[Job]?.join()
-        closeCreators()
-    }
-
-    private fun closeCreators() {
         creators.values.forEach { it.close() }
-    }
-
-    private fun cancelOtherCreators(exceptSiteName: String) {
-        creators.filter { it.key != exceptSiteName }.values.forEach { it.close() }
     }
 }

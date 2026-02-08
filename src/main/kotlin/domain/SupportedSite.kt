@@ -4,6 +4,8 @@ import infrastructure.fetcher.CourseFetcher
 import infrastructure.fetcher.LiruCourseFetcher
 import infrastructure.fetcher.LiruVideoFetcher
 import infrastructure.fetcher.VideoFetcher
+import infrastructure.investigator.LiruVideoInvestigator
+import infrastructure.investigator.VideoInvestigator
 import infrastructure.session.*
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
@@ -23,6 +25,7 @@ sealed class SupportedSite {
     abstract fun authenticatorFactory(channel: String): Authenticator
     abstract fun courseFetcherFactory(): CourseFetcher
     abstract fun videoFetcherFactory(): VideoFetcher
+    abstract fun investigatorFactory(): VideoInvestigator
 
     data object Liru : SupportedSite() {
         override val name: String = "Liru"
@@ -37,6 +40,8 @@ sealed class SupportedSite {
         override fun courseFetcherFactory(): CourseFetcher = LiruCourseFetcher()
 
         override fun videoFetcherFactory(): VideoFetcher = LiruVideoFetcher()
+
+        override fun investigatorFactory(): VideoInvestigator = LiruVideoInvestigator()
     }
 
     companion object {

@@ -25,6 +25,7 @@ import service.plan.PlanCreationManager
 import service.plan.PlanCreationManagerFactory
 import service.plan.PlanCreationState
 import service.plan.SitePlanCreationException
+import util.sessionsCheck.SessionsNotReadyException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -91,7 +92,7 @@ class PlanRoutesContractTest {
     fun `POST plans_new returns 409 when sessions not ready`() = testApplication {
         val factory = FakePlanCreationManagerFactory().apply {
             createBehavior = {
-                Result.failure(PlanCreationException.SessionsNotReadyException(listOf(SupportedSite.Liru)))
+                Result.failure(SessionsNotReadyException(listOf(SupportedSite.Liru)))
             }
         }
         configureTestApplication(factory)

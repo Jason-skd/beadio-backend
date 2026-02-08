@@ -51,7 +51,7 @@ domain (Plan, Course, Video, SupportedSite, Config)
 src/main/kotlin/
 ├── domain/
 │   ├── Plan.kt, Course.kt, Video.kt
-│   ├── SupportedSite.kt             # Sealed class; fromName() returns Result<SupportedSite>
+│   ├── SupportedSite.kt             # Sealed class; fromName() returns Result<SupportedSite>; factory methods: sessionHostFactory, authenticatorFactory, courseFetcherFactory, videoFetcherFactory, investigatorFactory
 │   └── InvalidStateException.kt     # Generic state mismatch exception
 ├── infrastructure/
 │   ├── session/
@@ -83,17 +83,28 @@ src/main/kotlin/
 │   │   ├── SessionsManager.kt           # Interface: create/getState/retry/getSessionHost
 │   │   ├── SessionsManagerImpl.kt       # ConcurrentHashMap-based manager
 │   │   └── SessionManagerException.kt   # Sealed hierarchy (AlreadyExists/NotFound/NotReady)
-│   └── plan/
-│       ├── SitePlanCreationState.kt     # Sealed: Idle→FetchingCourses→CoursesReady→FetchingVideos→VideosReady/Failed
-│       ├── SitePlanCreator.kt           # Interface: fetchCourses(), fetchVideos(indices), state
-│       ├── SitePlanCreatorImpl.kt       # State machine implementation
-│       ├── SitePlanCreationException.kt # Sealed: CourseFetchFailed, VideoFetchFailed
-│       ├── PlanCreationState.kt         # Sealed: Idle→FetchingCourses→AwaitingCourseSelection→...
-│       ├── PlanCreationManager.kt       # Interface: multi-site coordinator
-│       ├── PlanCreationManagerImpl.kt   # Full state machine implementation
-│       ├── PlanCreationManagerFactory.kt     # Interface: create(siteNames) → Result<Manager>
-│       ├── PlanCreationManagerFactoryImpl.kt # Validates sessions, creates Manager
-│       └── PlanCreationException.kt     # Sealed: IndexOutOfBounds/PlanSaveFailed/SiteFetchFailed/SessionsNotReady
+│   ├── plan/
+│   │   ├── SitePlanCreationState.kt     # Sealed: Idle→FetchingCourses→CoursesReady→FetchingVideos→VideosReady/Failed
+│   │   ├── SitePlanCreator.kt           # Interface: fetchCourses(), fetchVideos(indices), state
+│   │   ├── SitePlanCreatorImpl.kt       # State machine implementation
+│   │   ├── SitePlanCreationException.kt # Sealed: CourseFetchFailed, VideoFetchFailed
+│   │   ├── PlanCreationState.kt         # Sealed: Idle→FetchingCourses→AwaitingCourseSelection→...
+│   │   ├── PlanCreationManager.kt       # Interface: multi-site coordinator
+│   │   ├── PlanCreationManagerImpl.kt   # Full state machine implementation
+│   │   ├── PlanCreationManagerFactory.kt     # Interface: create(siteNames) → Result<Manager>
+│   │   ├── PlanCreationManagerFactoryImpl.kt # Validates sessions, creates Manager
+│   │   └── PlanCreationException.kt     # Sealed: IndexOutOfBounds/PlanSaveFailed/SiteFetchFailed/SessionsNotReady
+│   └── investigation/
+│       ├── SiteInvestigationState.kt        # Sealed: Idle→Investigating→Completed/Failed
+│       ├── SiteInvestigator.kt              # Interface: start(), state
+│       ├── SiteInvestigatorImpl.kt          # Concurrent coroutine-based video investigation
+│       ├── SiteInvestigationException.kt    # Sealed: VideoInvestigationFailed
+│       ├── InvestigationState.kt            # Sealed: Idle→Investigating→Completed/Failed
+│       ├── InvestigateManager.kt            # Interface: start(), state
+│       ├── InvestigateManagerImpl.kt        # Aggregates progress, periodic save, plan updates
+│       ├── InvestigateManagerFactory.kt     # Interface: create(plan) → Result<Manager>
+│       ├── InvestigateManagerFactoryImpl.kt # Validates sessions, filters videos, creates Manager
+│       └── InvestigationException.kt        # Sealed: SessionsNotReady/AllCollected/AlreadyExists/NotFound/PlanSaveFailed
 ├── api/
 │   ├── GeneralResponse.kt           # Base sealed interface: message + data
 │   ├── ExceptionResponse.kt         # Extends GeneralResponse with exceptionType
@@ -111,6 +122,7 @@ src/main/kotlin/
 └── util/
     ├── logger/                      # CustomException + LogLevel + log()
     ├── deformatDuration/            # "HH:MM:SS" → seconds parser
+    ├── sessionsCheck/               # sessionsCheck() + SessionsNotReadyException
     └── state/
         ├── State.kt                 # State + FailedState marker interfaces
         └── AbstractStateMachine.kt  # Base class: transitionTo, requireState, getOrTransitionFailed
@@ -120,9 +132,6 @@ src/main/kotlin/
 ```
 domain/
 └── Config.kt                        # browserChannel + lastPlanName
-
-infrastructure/
-└── videoInvestigator/               # VideoInvestigator, VideoData
 
 service/
 └── ExecutionService.kt              # Video playback/progress tracking
@@ -156,6 +165,9 @@ src/test/kotlin/
 │   └── plan/
 │       ├── SitePlanCreatorContractTest.kt      # Plan creation state machine
 │       └── PlanCreationManagerContractTest.kt  # Multi-site coordinator
+│   └── investigation/
+│       ├── SiteInvestigatorContractTest.kt     # Video investigation state machine
+│       └── InvestigateManagerContractTest.kt   # Manager + Factory tests
 └── api/routes/
     └── SessionRoutesContractTest.kt      # HTTP status codes, response DTOs
 ```
@@ -203,10 +215,17 @@ CustomException (abstract)                # message + logLevel + displayName
   │   ├─ CourseFetchFailed                   (WARN)
   │   └─ VideoFetchFailed                    (WARN)
   ├─ PlanCreationException (sealed)       # Service: multi-site plan creation errors
-  │   ├─ IndexOutOfBoundsException           (DEBUG)
   │   ├─ PlanSaveFailedException             (WARN)
-  │   ├─ SiteFetchFailedException            (WARN)
-  │   └─ SessionsNotReadyException           (DEBUG)
+  │   ├─ ManagerAlreadyExistsException       (DEBUG)
+  │   └─ ManagerNotFoundException            (DEBUG)
+  ├─ SiteInvestigationException (sealed) # Service: single-site investigation errors
+  │   └─ VideoInvestigationFailedException   (WARN)
+  ├─ InvestigationException (sealed)     # Service: investigation manager errors
+  │   ├─ AllVideosCollectedException         (DEBUG)
+  │   ├─ ManagerAlreadyExistsException       (DEBUG)
+  │   ├─ ManagerNotFoundException            (DEBUG)
+  │   └─ PlanSaveFailedException             (ERROR)
+  ├─ SessionsNotReadyException            # Util: shared sessions validation (DEBUG)
   ├─ InvalidStateException                # Domain: generic state mismatch
   └─ SessionRouteException (sealed)       # API: route parameter validation
       └─ UnsupportedSiteException            (DEBUG)

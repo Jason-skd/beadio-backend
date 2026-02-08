@@ -5,6 +5,7 @@ import kotlinx.serialization.Serializable
 import service.plan.PlanCreationException
 import service.plan.PlanNotFoundException
 import service.plan.SitePlanCreationException
+import util.sessionsCheck.SessionsNotReadyException
 
 @Serializable
 data class PlanExceptionResponse(
@@ -16,11 +17,6 @@ data class PlanExceptionResponse(
     companion object {
         fun from(ex: PlanCreationException): PlanExceptionResponse {
             return when (ex) {
-                is PlanCreationException.SessionsNotReadyException -> PlanExceptionResponse(
-                    message = ex.displayName,
-                    exceptionType = PlanExceptionType.SESSIONS_NOT_READY,
-                    data = ex.notReadySites.map { it.name }
-                )
                 is PlanCreationException.ManagerAlreadyExistsException -> PlanExceptionResponse(
                     message = ex.displayName,
                     exceptionType = PlanExceptionType.MANAGER_ALREADY_EXISTS
@@ -58,6 +54,14 @@ data class PlanExceptionResponse(
             return PlanExceptionResponse(
                 message = ex.displayName,
                 exceptionType = PlanExceptionType.PLAN_NOT_FOUND
+            )
+        }
+
+        fun from(ex: SessionsNotReadyException): PlanExceptionResponse {
+            return PlanExceptionResponse(
+            message = ex.displayName,
+            exceptionType = PlanExceptionType.SESSIONS_NOT_READY,
+            data = ex.notReadySites.map { it.name }
             )
         }
     }

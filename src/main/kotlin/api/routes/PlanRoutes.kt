@@ -22,6 +22,7 @@ import service.plan.PlanCreationManagerFactory
 import service.plan.PlanNotFoundException
 import service.plan.PlansManager
 import service.plan.SitePlanCreationException
+import util.sessionsCheck.SessionsNotReadyException
 import util.logger.log
 
 fun Route.planRoutes(factory: PlanCreationManagerFactory) {
@@ -216,7 +217,7 @@ private suspend fun handlePlanException(logger: KLogger, call: ApplicationCall, 
             )
         }
 
-        is PlanCreationException.SessionsNotReadyException -> {
+        is SessionsNotReadyException -> {
             logger.log(ex)
             call.respond(
                 HttpStatusCode.Conflict,

@@ -29,19 +29,6 @@ sealed class PlanCreationException(
     }
 
     /**
-     * Session 未就绪异常
-     * 用于 Factory 创建 PlanCreationManager 时，部分 Session 未就绪的情况
-     */
-    class SessionsNotReadyException(
-        val notReadySites: List<SupportedSite>
-    ) : PlanCreationException(
-        message = "Sessions not ready for sites: ${notReadySites.joinToString(", ") { it.name }}"
-    ) {
-        override val logLevel = LogLevel.DEBUG
-        override val displayName = "以下网站的 Session 未就绪: ${notReadySites.joinToString(", ") { it.name }}"
-    }
-
-    /**
      * 计划创建管理器已存在异常
      */
     class ManagerAlreadyExistsException : PlanCreationException(
