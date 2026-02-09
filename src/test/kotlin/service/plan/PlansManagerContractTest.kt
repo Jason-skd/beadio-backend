@@ -211,7 +211,7 @@ private class FakePlanStorage(
     override fun read(): Result<Plan> =
         plan?.let { Result.success(it) } ?: Result.failure(Exception("No plan"))
 
-    override fun update(entity: Plan): Result<Unit> {
+    override fun create(entity: Plan): Result<Unit> {
         plan = entity
         return Result.success(Unit)
     }
@@ -221,6 +221,12 @@ private class FakePlanStorage(
     override fun delete(): Result<Unit> {
         plan = null
         return Result.success(Unit)
+    }
+
+    override fun update(transform: (Plan) -> Plan): Result<Unit> {
+        return read().mapCatching { current ->
+            create(transform(current)).getOrThrow()
+        }
     }
 }
 

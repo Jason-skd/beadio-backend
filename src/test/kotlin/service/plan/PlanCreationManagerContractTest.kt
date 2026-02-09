@@ -516,7 +516,7 @@ private class FakePlanFile(
 
     override fun read(): Result<Plan> = Result.failure(RuntimeException("Not implemented"))
 
-    override fun update(entity: Plan): Result<Unit> {
+    override fun create(entity: Plan): Result<Unit> {
         if (updateResult.isSuccess) {
             savedPlan = entity
         }
@@ -526,6 +526,12 @@ private class FakePlanFile(
     override fun hasEntity(): Boolean = savedPlan != null
 
     override fun delete(): Result<Unit> = Result.success(Unit)
+
+    override fun update(transform: (Plan) -> Plan): Result<Unit> {
+        return read().mapCatching { current ->
+            create(transform(current)).getOrThrow()
+        }
+    }
 }
 
 // endregion

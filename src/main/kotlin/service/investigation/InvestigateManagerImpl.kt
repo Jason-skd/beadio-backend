@@ -1,9 +1,6 @@
 package service.investigation
 
-import domain.Course
 import domain.Plan
-import domain.Video
-import infrastructure.investigator.VideoData
 import infrastructure.persistent.PlanFile
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
@@ -18,7 +15,6 @@ import util.state.AbstractStateMachine
  * 通过 InvestigateManagerFactory.create() 创建
  */
 class InvestigateManagerImpl(
-    private val initialPlan: Plan,
     private val siteInvestigators: Map<String, SiteInvestigator>,
     private val planFile: PlanFile,
     private val totalVideos: Int
@@ -115,48 +111,52 @@ class InvestigateManagerImpl(
     }
 
     private fun savePlan(): Result<Unit> {
-        val updatedPlan = buildUpdatedPlan()
-        return planFile.update(updatedPlan)
-            .onFailure { exception ->
-                logger.error(exception) { "Failed to save plan: ${exception.message}" }
-            }
-    }
+        return planFile.update { currentPlan ->
+            // Read the latest state, merge investigation results
+            val siteStates = siteInvestigators.mapValues { it.value.state.value }
 
-    private fun buildUpdatedPlan(): Plan {
-        val updatedSites = initialPlan.sites.toMutableMap()
+            val updatedSites = currentPlan.sites.toMutableMap()
 
-        for ((siteName, investigator) in siteInvestigators) {
-            val siteResults = when (val siteState = investigator.state.value) {
-                is SiteInvestigationState.Investigating -> siteState.results
-                is SiteInvestigationState.Completed -> siteState.results
-                is SiteInvestigationState.Failed -> siteState.results
-                else -> emptyMap()
-            }
+            siteStates.forEach { (siteName, siteState) ->
+                when (siteState) {
+                    is SiteInvestigationState.Investigating,
+                    is SiteInvestigationState.Completed,
+                    is SiteInvestigationState.Failed -> {
+                        val results = when (siteState) {
+                            is SiteInvestigationState.Investigating -> siteState.results
+                            is SiteInvestigationState.Completed -> siteState.results
+                            is SiteInvestigationState.Failed -> siteState.results
+                        }
 
-            if (siteResults.isEmpty()) continue
+                        results.forEach { (courseName, videos) ->
+                            val existingCourseMap = updatedSites[siteName] ?: emptyMap()
+                            val existingCourse = existingCourseMap[courseName]
 
-            val existingCourses = updatedSites[siteName]!!
-            val updatedCourses = existingCourses.toMutableMap()
-
-            for ((courseName, videoResults) in siteResults) {
-                val existingCourse = updatedCourses[courseName]!!
-                val updatedVideos = existingCourse.videos.toMutableMap()
-
-                for ((videoName, videoData) in videoResults) {
-                    val existingVideo = updatedVideos[videoName]!!
-                    updatedVideos[videoName] = existingVideo.copy(
-                        finished = videoData.finished,
-                        duration = videoData.duration,
-                        watched = videoData.watched
-                    )
+                            if (existingCourse != null) {
+                                val updatedVideos = existingCourse.videos.toMutableMap()
+                                videos.forEach { (videoName, videoData) ->
+                                    val existingVideo = updatedVideos[videoName]
+                                    if (existingVideo != null) {
+                                        // Merge: Investigation owns duration/watched, Playback owns finished
+                                        updatedVideos[videoName] = existingVideo.copy(
+                                            duration = videoData.duration,
+                                            watched = videoData.watched
+                                            // Keep existing 'finished' from Playback
+                                        )
+                                    }
+                                }
+                                val updatedCourse = existingCourse.copy(videos = updatedVideos)
+                                updatedSites[siteName] = existingCourseMap + (courseName to updatedCourse)
+                            }
+                        }
+                    }
+                    SiteInvestigationState.Idle -> {}
                 }
-
-                updatedCourses[courseName] = existingCourse.copy(videos = updatedVideos)
             }
 
-            updatedSites[siteName] = updatedCourses
+            currentPlan.copy(sites = updatedSites)
+        }.onFailure { exception ->
+            logger.error(exception) { "Failed to save plan: ${exception.message}" }
         }
-
-        return initialPlan.copy(sites = updatedSites)
     }
 }

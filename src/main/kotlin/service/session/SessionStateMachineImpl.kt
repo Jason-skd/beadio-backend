@@ -67,7 +67,7 @@ class SessionStateMachineImpl(
                 failedStateFactory = { exc -> SessionState.Failed(exc) }) ?: return@launch
 
             // 保存新 token
-            tokenFile.update(newToken).getOrElse { error ->
+            tokenFile.create(newToken).getOrElse { error ->
                 logger.warn { "Token save failed: $error" }
             }
 

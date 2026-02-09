@@ -130,7 +130,7 @@ class PlanCreationManagerImpl(
         val plan = Plan(name = planName, sites = sites)
         val planFile = planFileFactory(planName)
 
-        return planFile.update(plan).fold(
+        return planFile.create(plan).fold(
             onSuccess = {
                 transitionTo(PlanCreationState.Completed(planName))
                 Result.success(Unit)

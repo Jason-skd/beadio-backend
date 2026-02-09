@@ -7,9 +7,6 @@ import infrastructure.investigator.VideoInvestigator
 import infrastructure.persistent.PlanFile
 import infrastructure.session.SessionHost
 import kotlinx.coroutines.*
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import service.session.SessionState
 import service.session.SessionsManager
@@ -307,7 +304,12 @@ class InvestigateManagerContractTest {
     @Test
     fun `GWT-IM5 plan is saved on completion`() {
         runBlocking {
+            val plan = createPlan(
+                "TestPlan",
+                mapOf("Liru" to mapOf("Math" to listOf(Video("Lesson1", "v1"))))
+            )
             val planFile = FakePlanFile()
+            planFile.create(plan)  // Initialize with plan
             val manager = createManagerFromFactory(planFile = planFile)
 
             manager.start()
@@ -337,7 +339,12 @@ class InvestigateManagerContractTest {
     fun `GWT-IM7 completed investigation updates video data in plan`() {
         runBlocking {
             val expectedData = VideoData(finished = true, duration = 600, watched = 570)
+            val plan = createPlan(
+                "TestPlan",
+                mapOf("Liru" to mapOf("Math" to listOf(Video("Lesson1", "v1"))))
+            )
             val planFile = FakePlanFile()
+            planFile.create(plan)  // Initialize with plan
             val manager = createManagerFromFactory(
                 investigateResult = { _, _ -> Result.success(expectedData) },
                 planFile = planFile
@@ -350,7 +357,8 @@ class InvestigateManagerContractTest {
             assertNotNull(savedPlan)
             val video = savedPlan.sites["Liru"]?.get("Math")?.videos?.get("Lesson1")
             assertNotNull(video)
-            assertEquals(true, video.finished)
+            // Investigation only writes duration/watched, preserves existing finished
+            assertEquals(false, video.finished) // Playback owns finished; initial plan has false
             assertEquals(600, video.duration)
             assertEquals(570, video.watched)
         }
@@ -440,7 +448,7 @@ class InvestigateManagerContractTest {
             Result.success(VideoData(true, 600, 570))
         },
         investigateDelay: Long = 0,
-        planFile: PlanFile = FakePlanFile()
+        planFile: PlanFile? = null
     ): InvestigateManagerFactory {
         val sessionsManager = FakeSessionsManager(readySites)
 
@@ -456,7 +464,12 @@ class InvestigateManagerContractTest {
         return InvestigateManagerFactoryImpl(
             sessionsManager = sessionsManager,
             siteInvestigatorFactory = siteInvestigatorFactory,
-            planFileFactory = { planFile }
+            planFileFactory = { planName ->
+                planFile ?: FakePlanFile().apply {
+                    // Initialize with a default plan
+                    create(createPlan(planName, mapOf("Liru" to mapOf("Math" to listOf(Video("Lesson1", "v1"))))))
+                }
+            }
         )
     }
 
@@ -465,7 +478,7 @@ class InvestigateManagerContractTest {
             Result.success(VideoData(true, 600, 570))
         },
         investigateDelay: Long = 0,
-        planFile: PlanFile = FakePlanFile()
+        planFile: PlanFile? = null
     ): InvestigateManager {
         val plan = createPlan(
             "TestPlan",
@@ -475,6 +488,8 @@ class InvestigateManagerContractTest {
                 )
             )
         )
+        // Initialize planFile with the plan if provided
+        planFile?.create(plan)
         val factory = createFactory(
             readySites = setOf(SupportedSite.Liru),
             investigateResult = investigateResult,
@@ -590,9 +605,10 @@ private class FakePlanFile(
     var savedPlan: Plan? = null
         private set
 
-    override fun read(): Result<Plan> = Result.failure(RuntimeException("Not implemented"))
+    override fun read(): Result<Plan> = savedPlan?.let { Result.success(it) }
+        ?: Result.failure(RuntimeException("No plan saved"))
 
-    override fun update(entity: Plan): Result<Unit> {
+    override fun create(entity: Plan): Result<Unit> {
         if (updateResult.isSuccess) {
             savedPlan = entity
         }
@@ -602,6 +618,12 @@ private class FakePlanFile(
     override fun hasEntity(): Boolean = savedPlan != null
 
     override fun delete(): Result<Unit> = Result.success(Unit)
+
+    override fun update(transform: (Plan) -> Plan): Result<Unit> {
+        return read().mapCatching { current ->
+            create(transform(current)).getOrThrow()
+        }
+    }
 }
 
 // endregion

@@ -59,7 +59,6 @@ class InvestigateManagerFactoryImpl(
         }
 
         val manager = InvestigateManagerImpl(
-            initialPlan = plan,
             siteInvestigators = siteInvestigators,
             planFile = planFileFactory(plan.name),
             totalVideos = totalVideos
