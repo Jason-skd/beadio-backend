@@ -1,3 +1,4 @@
+import di.investigationModule
 import di.planModule
 import di.sessionModule
 import io.ktor.serialization.kotlinx.json.*
@@ -22,7 +23,7 @@ fun Application.module() {
 
     install(Koin) {
         slf4jLogger()
-        modules(sessionModule, planModule)
+        modules(sessionModule, planModule, investigationModule)
     }
 
     configureRouting()
