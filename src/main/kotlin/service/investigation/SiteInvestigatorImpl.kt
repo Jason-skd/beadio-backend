@@ -52,9 +52,7 @@ class SiteInvestigatorImpl(
                     val (courseName, videoName, video) = entry
 
                     val job = launch {
-                        if (index > 0) {
-                            delay(INVESTIGATE_DELAY_MS)
-                        }
+                        delay(index.toLong() * INVESTIGATE_DELAY_MS)
 
                         val page = sessionHost.newPage(video.url).getOrElse { error ->
                             transitionTo(
@@ -121,7 +119,7 @@ class SiteInvestigatorImpl(
     }
 
     private fun isFullyCollected(video: domain.Video): Boolean {
-        return video.duration != null && video.watched != null && video.finished
+        return video.duration != null && video.watched != null
     }
 
     private fun MutableMap<String, MutableMap<String, VideoData>>.toSnapshot(): Map<String, Map<String, VideoData>> {

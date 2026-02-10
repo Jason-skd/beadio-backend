@@ -137,11 +137,10 @@ class InvestigateManagerImpl(
                                 videos.forEach { (videoName, videoData) ->
                                     val existingVideo = updatedVideos[videoName]
                                     if (existingVideo != null) {
-                                        // Merge: Investigation owns duration/watched, Playback owns finished
                                         updatedVideos[videoName] = existingVideo.copy(
+                                            finished = videoData.finished,
                                             duration = videoData.duration,
                                             watched = videoData.watched
-                                            // Keep existing 'finished' from Playback
                                         )
                                     }
                                 }

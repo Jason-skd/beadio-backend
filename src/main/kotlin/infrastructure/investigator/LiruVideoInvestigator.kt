@@ -1,7 +1,6 @@
 package infrastructure.investigator
 
 import com.microsoft.playwright.Page
-import com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat
 import util.deformatDuration.deformatDuration
 
 class LiruVideoInvestigator : VideoInvestigator {
@@ -13,10 +12,8 @@ class LiruVideoInvestigator : VideoInvestigator {
 
         // 总时长
         val formattedDurationLocator = videoPage.locator(".vjs-duration-display")
-        assertThat(formattedDurationLocator)
-            .not()
-            .hasText("00:00")
-
+        // 等待视频播放器加载完成，duration 不再是初始值 "00:00"
+        videoPage.waitForFunction("() => document.querySelector('.vjs-duration-display')?.textContent !== '0:00'")
         val formattedDurationText = formattedDurationLocator.textContent()
 
         // 观看时长

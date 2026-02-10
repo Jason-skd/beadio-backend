@@ -81,6 +81,6 @@ class InvestigateManagerFactoryImpl(
     }
 
     private fun isFullyCollected(video: domain.Video): Boolean {
-        return video.duration != null && video.watched != null && video.finished
+        return video.duration != null && video.watched != null
     }
 }
