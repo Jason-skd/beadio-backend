@@ -58,7 +58,10 @@ class SiteInvestigatorImpl(
                             transitionTo(
                                 SiteInvestigationState.Failed(
                                     displayName = "创建页面失败",
-                                    exception = SiteInvestigationException.VideoInvestigationFailedException(videoName, error),
+                                    exception = SiteInvestigationException.VideoInvestigationFailedException(
+                                        videoName,
+                                        error
+                                    ),
                                     results = results.toSnapshot()
                                 )
                             )
@@ -71,7 +74,10 @@ class SiteInvestigatorImpl(
                                 transitionTo(
                                     SiteInvestigationState.Failed(
                                         displayName = "视频 $videoName 信息收集失败",
-                                        exception = SiteInvestigationException.VideoInvestigationFailedException(videoName, error),
+                                        exception = SiteInvestigationException.VideoInvestigationFailedException(
+                                            videoName,
+                                            error
+                                        ),
                                         results = results.toSnapshot()
                                     )
                                 )

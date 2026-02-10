@@ -6,11 +6,7 @@ import infrastructure.persistent.PlanFile
 import infrastructure.session.SessionHost
 import org.koin.core.parameter.parametersOf
 import org.koin.dsl.module
-import service.plan.PlanCreationManagerFactory
-import service.plan.PlanCreationManagerFactoryImpl
-import service.plan.PlansManager
-import service.plan.PlansManagerImpl
-import service.plan.SitePlanCreatorImpl
+import service.plan.*
 import service.session.SessionsManager
 
 val planModule = module {

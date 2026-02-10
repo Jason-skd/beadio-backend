@@ -1,6 +1,5 @@
 package service.investigation
 
-import domain.Plan
 import infrastructure.persistent.PlanFile
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
@@ -49,16 +48,19 @@ class InvestigateManagerImpl(
                                     updateAggregatedProgress()
                                     false
                                 }
+
                                 is SiteInvestigationState.Completed -> {
                                     updateAggregatedProgress()
                                     true
                                 }
+
                                 is SiteInvestigationState.Failed -> {
                                     siteInvestigators.values.forEach { it.close() }
                                     savePlan()
                                     transitionTo(InvestigationState.Failed(state.exception))
                                     true
                                 }
+
                                 else -> false
                             }
                         }
@@ -149,6 +151,7 @@ class InvestigateManagerImpl(
                             }
                         }
                     }
+
                     SiteInvestigationState.Idle -> {}
                 }
             }

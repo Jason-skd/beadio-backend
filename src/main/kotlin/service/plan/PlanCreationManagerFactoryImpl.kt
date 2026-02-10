@@ -4,7 +4,6 @@ import domain.SupportedSite
 import infrastructure.persistent.PlanFile
 import infrastructure.session.SessionHost
 import service.session.SessionsManager
-import util.sessionsCheck.SessionsNotReadyException
 import util.sessionsCheck.sessionsCheck
 
 class PlanCreationManagerFactoryImpl(

@@ -17,7 +17,8 @@ sealed class InvestigationGeneralResponse : GeneralResponse<JsonElement> {
     }
 
     @Serializable
-    data class Failed(override val message: String, override val data: JsonElement? = null) : InvestigationGeneralResponse() {
+    data class Failed(override val message: String, override val data: JsonElement? = null) :
+        InvestigationGeneralResponse() {
     }
 
     companion object {

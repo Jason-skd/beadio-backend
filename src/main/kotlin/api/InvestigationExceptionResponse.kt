@@ -20,14 +20,17 @@ data class InvestigationExceptionResponse(
                     message = exception.displayName,
                     exceptionType = InvestigationExceptionType.ALL_VIDEOS_COLLECTED
                 )
+
                 is InvestigationException.ManagerAlreadyExistsException -> InvestigationExceptionResponse(
                     message = exception.displayName,
                     exceptionType = InvestigationExceptionType.MANAGER_ALREADY_EXISTS
                 )
+
                 is InvestigationException.ManagerNotFoundException -> InvestigationExceptionResponse(
                     message = exception.displayName,
                     exceptionType = InvestigationExceptionType.MANAGER_NOT_FOUND
                 )
+
                 is InvestigationException.PlanSaveFailedException -> InvestigationExceptionResponse(
                     message = exception.displayName,
                     exceptionType = InvestigationExceptionType.PLAN_SAVE_FAILED

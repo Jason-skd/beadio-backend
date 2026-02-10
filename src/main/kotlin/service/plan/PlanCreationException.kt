@@ -1,6 +1,5 @@
 package service.plan
 
-import domain.SupportedSite
 import util.logger.CustomException
 import util.logger.LogLevel
 

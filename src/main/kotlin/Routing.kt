@@ -1,8 +1,4 @@
-import api.routes.investigationRoutes
-import api.routes.planRoutes
-import api.routes.plansRoutes
-import api.routes.sessionRoutes
-import api.routes.sitesRoutes
+import api.routes.*
 import io.ktor.server.application.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*

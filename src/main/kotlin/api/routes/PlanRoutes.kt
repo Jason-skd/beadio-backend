@@ -1,13 +1,6 @@
 package api.routes
 
-import api.CreatePlanRequest
-import api.DeletePlanRequest
-import api.FetchVideosRequest
-import api.PlanExceptionResponse
-import api.PlanGeneralResponse
-import api.SavePlanRequest
-import api.UnsupportedSiteException
-import api.UnsupportedSiteResponse
+import api.*
 import domain.InvalidStateException
 import domain.SupportedSite
 import io.ktor.http.*
@@ -17,13 +10,9 @@ import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import mu.KLogger
 import mu.KotlinLogging
-import service.plan.PlanCreationException
-import service.plan.PlanCreationManagerFactory
-import service.plan.PlanNotFoundException
-import service.plan.PlansManager
-import service.plan.SitePlanCreationException
-import util.sessionsCheck.SessionsNotReadyException
+import service.plan.*
 import util.logger.log
+import util.sessionsCheck.SessionsNotReadyException
 
 fun Route.planRoutes(factory: PlanCreationManagerFactory) {
     val logger = KotlinLogging.logger {}

@@ -1,7 +1,6 @@
 package di
 
 import domain.Course
-import domain.SupportedSite
 import infrastructure.investigator.VideoInvestigator
 import infrastructure.persistent.PlanFile
 import infrastructure.session.SessionHost

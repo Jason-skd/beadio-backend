@@ -21,10 +21,12 @@ data class PlanExceptionResponse(
                     message = ex.displayName,
                     exceptionType = PlanExceptionType.MANAGER_ALREADY_EXISTS
                 )
+
                 is PlanCreationException.ManagerNotFoundException -> PlanExceptionResponse(
                     message = ex.displayName,
                     exceptionType = PlanExceptionType.MANAGER_NOT_FOUND
                 )
+
                 is PlanCreationException.PlanSaveFailedException -> PlanExceptionResponse(
                     message = ex.displayName,
                     exceptionType = PlanExceptionType.PLAN_SAVE_FAILED
@@ -59,9 +61,9 @@ data class PlanExceptionResponse(
 
         fun from(ex: SessionsNotReadyException): PlanExceptionResponse {
             return PlanExceptionResponse(
-            message = ex.displayName,
-            exceptionType = PlanExceptionType.SESSIONS_NOT_READY,
-            data = ex.notReadySites.map { it.name }
+                message = ex.displayName,
+                exceptionType = PlanExceptionType.SESSIONS_NOT_READY,
+                data = ex.notReadySites.map { it.name }
             )
         }
     }
