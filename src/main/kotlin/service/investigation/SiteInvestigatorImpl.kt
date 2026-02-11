@@ -54,36 +54,22 @@ class SiteInvestigatorImpl(
                     val job = launch {
                         delay(index.toLong() * INVESTIGATE_DELAY_MS)
 
-                        val page = sessionHost.newPage(video.url).getOrElse { error ->
-                            transitionTo(
-                                SiteInvestigationState.Failed(
-                                    displayName = "创建页面失败",
-                                    exception = SiteInvestigationException.VideoInvestigationFailedException(
-                                        videoName,
-                                        error
-                                    ),
-                                    results = results.toSnapshot()
-                                )
+                        val page = getOrTransitionFailed(sessionHost.newPage(video.url)) { error ->
+                            SiteInvestigationState.Failed(
+                                displayName = "创建页面失败",
+                                exception = SiteInvestigationException.VideoInvestigationFailedException(
+                                    videoName,
+                                    error
+                                ),
+                                results = results.toSnapshot()
                             )
-                            jobs.forEach { it.cancel() }
-                            return@launch
-                        }
+                        } ?: run { jobs.forEach { it.cancel() }; return@launch }
 
                         page.use { page ->
-                            val videoData = videoInvestigator.investigate(page, videoName).getOrElse { error ->
-                                transitionTo(
-                                    SiteInvestigationState.Failed(
-                                        displayName = "视频 $videoName 信息收集失败",
-                                        exception = SiteInvestigationException.VideoInvestigationFailedException(
-                                            videoName,
-                                            error
-                                        ),
-                                        results = results.toSnapshot()
-                                    )
-                                )
-                                jobs.forEach { it.cancel() }
-                                return@launch
-                            }
+                            val videoData = getOrTransitionFailed(videoInvestigator.investigate(page, videoName)) { error ->
+                                SiteInvestigationException.VideoInvestigationFailedException(videoName, error)
+                                    .toFailed(results.toSnapshot())
+                            } ?: run { jobs.forEach { it.cancel() }; return@launch }
 
                             synchronized(results) {
                                 results.getOrPut(courseName) { mutableMapOf() }[videoName] = videoData
@@ -127,6 +113,9 @@ class SiteInvestigatorImpl(
     private fun isFullyCollected(video: domain.Video): Boolean {
         return video.duration != null && video.watched != null
     }
+
+    private fun SiteInvestigationException.toFailed(results: Map<String, Map<String, VideoData>>) =
+        SiteInvestigationState.Failed(displayName, this, results)
 
     private fun MutableMap<String, MutableMap<String, VideoData>>.toSnapshot(): Map<String, Map<String, VideoData>> {
         return synchronized(this) {

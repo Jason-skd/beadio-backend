@@ -41,12 +41,12 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "reference/PlanCreator-Design.md",
+                "file": "CLAUDE.md",
                 "mode": "source",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "PlanCreator-Design"
+              "title": "CLAUDE"
             }
           }
         ],
@@ -214,6 +214,8 @@
   },
   "active": "289dacbe8788e2e2",
   "lastOpenFiles": [
+    "DevDoc.md",
+    "CLAUDE.md",
     "build/test-results/test/TEST-api.routes.SessionRoutesContractTest.xml",
     "build/test-results/test/TEST-infrastructure.fetcher.CourseFetcherContractTest.xml",
     "build/test-results/test/TEST-infrastructure.session.AuthenticatorContractTest.xml",
@@ -224,7 +226,6 @@
     "build/test-results/test/TEST-domain.SupportedSiteTest.xml",
     "build/reports/tests/test/api.routes.SessionRoutesContractTest/POST-sessions_siteName_retry-returns-404-when-session-not-found.html",
     "build/reports/tests/test/api.routes.SessionRoutesContractTest/POST-sessions_siteName_retry-returns-200-with-Idle-state-when-retry-succeeds.html",
-    "build/reports/tests/test/api.routes.SessionRoutesContractTest/POST-sessions_siteName-is-case-insensitive.html",
     "reference/个人主页 _ 砺儒云课堂_files/arrow-left.svg",
     "reference/个人主页 _ 砺儒云课堂_files/activities.svg",
     "reference/个人主页 _ 砺儒云课堂_files/phone.png",
@@ -237,12 +238,10 @@
     "reference/个人主页 _ 砺儒云课堂_files/arrow-right.svg",
     "reference/tdd/SitePlanCreator.gwt.md",
     "reference/tdd/Fetcher.gwt.md",
-    "DevDoc.md",
     "reference/tdd/SupportedSite.gwt.md",
     "reference/tdd/SessionRoutes.gwt.md",
     "reference/tdd/SessionsManager.gwt.md",
     "reference/tdd/SupportedSite_GWT.md",
-    "CLAUDE.md",
     "reference/README.md",
     "README.md"
   ]

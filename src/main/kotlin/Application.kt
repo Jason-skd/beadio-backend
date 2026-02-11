@@ -1,3 +1,4 @@
+import di.executionModule
 import di.investigationModule
 import di.planModule
 import di.sessionModule
@@ -23,7 +24,7 @@ fun Application.module() {
 
     install(Koin) {
         slf4jLogger()
-        modules(sessionModule, planModule, investigationModule)
+        modules(sessionModule, planModule, investigationModule, executionModule)
     }
 
     configureRouting()

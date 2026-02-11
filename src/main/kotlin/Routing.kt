@@ -3,6 +3,7 @@ import io.ktor.server.application.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import org.koin.ktor.ext.inject
+import service.execution.ExecuteManagerFactory
 import service.investigation.InvestigateManagerFactory
 import service.plan.PlanCreationManagerFactory
 import service.plan.PlansManager
@@ -13,6 +14,7 @@ fun Application.configureRouting() {
     val planCreationManagerFactory by inject<PlanCreationManagerFactory>()
     val plansManager by inject<PlansManager>()
     val investigateManagerFactory by inject<InvestigateManagerFactory>()
+    val executeManagerFactory by inject<ExecuteManagerFactory>()
 
     routing {
         get("/") {
@@ -23,6 +25,7 @@ fun Application.configureRouting() {
         planRoutes(planCreationManagerFactory)
         plansRoutes(plansManager)
         investigationRoutes(investigateManagerFactory, plansManager)
+        executionRoutes(executeManagerFactory, plansManager)
         sitesRoutes()
     }
 }
