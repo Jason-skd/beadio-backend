@@ -57,7 +57,7 @@ class InvestigationRoutesContractTest {
         val plansManager = FakePlansManager()
         configureTestApplication(factory, plansManager)
 
-        val response = client.post("/investigations") {
+        val response = client.post("/investigation") {
             contentType(ContentType.Application.Json)
             setBody("""{"planName": "test-plan"}""")
         }
@@ -79,7 +79,7 @@ class InvestigationRoutesContractTest {
         }
         configureTestApplication(factory, plansManager)
 
-        val response = client.post("/investigations") {
+        val response = client.post("/investigation") {
             contentType(ContentType.Application.Json)
             setBody("""{"planName": "nonexistent"}""")
         }
@@ -101,7 +101,7 @@ class InvestigationRoutesContractTest {
         val plansManager = FakePlansManager()
         configureTestApplication(factory, plansManager)
 
-        val response = client.post("/investigations") {
+        val response = client.post("/investigation") {
             contentType(ContentType.Application.Json)
             setBody("""{"planName": "test-plan"}""")
         }
@@ -123,7 +123,7 @@ class InvestigationRoutesContractTest {
         val plansManager = FakePlansManager()
         configureTestApplication(factory, plansManager)
 
-        val response = client.post("/investigations") {
+        val response = client.post("/investigation") {
             contentType(ContentType.Application.Json)
             setBody("""{"planName": "test-plan"}""")
         }
@@ -147,7 +147,7 @@ class InvestigationRoutesContractTest {
         val plansManager = FakePlansManager()
         configureTestApplication(factory, plansManager)
 
-        val response = client.post("/investigations") {
+        val response = client.post("/investigation") {
             contentType(ContentType.Application.Json)
             setBody("""{"planName": "test-plan"}""")
         }
@@ -172,7 +172,7 @@ class InvestigationRoutesContractTest {
         val plansManager = FakePlansManager()
         configureTestApplication(factory, plansManager)
 
-        val response = client.post("/investigations") {
+        val response = client.post("/investigation") {
             contentType(ContentType.Application.Json)
             setBody("""{"planName": "test-plan"}""")
         }
@@ -194,7 +194,7 @@ class InvestigationRoutesContractTest {
         val plansManager = FakePlansManager()
         configureTestApplication(factory, plansManager)
 
-        val response = client.get("/investigations")
+        val response = client.get("/investigation")
 
         assertEquals(HttpStatusCode.OK, response.status)
         val body = json.decodeFromString<InvestigationGeneralResponse.Processing>(response.bodyAsText())
@@ -213,7 +213,7 @@ class InvestigationRoutesContractTest {
         val plansManager = FakePlansManager()
         configureTestApplication(factory, plansManager)
 
-        val response = client.get("/investigations")
+        val response = client.get("/investigation")
 
         assertEquals(HttpStatusCode.OK, response.status)
         val body = json.decodeFromString<InvestigationGeneralResponse.Processing>(response.bodyAsText())
@@ -232,7 +232,7 @@ class InvestigationRoutesContractTest {
         val plansManager = FakePlansManager()
         configureTestApplication(factory, plansManager)
 
-        val response = client.get("/investigations")
+        val response = client.get("/investigation")
 
         assertEquals(HttpStatusCode.OK, response.status)
         val body = json.decodeFromString<InvestigationGeneralResponse.Ready>(response.bodyAsText())
@@ -252,7 +252,7 @@ class InvestigationRoutesContractTest {
         val plansManager = FakePlansManager()
         configureTestApplication(factory, plansManager)
 
-        val response = client.get("/investigations")
+        val response = client.get("/investigation")
 
         assertEquals(HttpStatusCode.OK, response.status)
         val body = json.decodeFromString<InvestigationGeneralResponse.Failed>(response.bodyAsText())
@@ -271,7 +271,7 @@ class InvestigationRoutesContractTest {
         val plansManager = FakePlansManager()
         configureTestApplication(factory, plansManager)
 
-        val response = client.get("/investigations")
+        val response = client.get("/investigation")
 
         assertEquals(HttpStatusCode.NotFound, response.status)
         val body = json.decodeFromString<InvestigationExceptionResponse>(response.bodyAsText())
@@ -288,7 +288,7 @@ class InvestigationRoutesContractTest {
         val plansManager = FakePlansManager()
         configureTestApplication(factory, plansManager)
 
-        val response = client.delete("/investigations")
+        val response = client.delete("/investigation")
 
         assertEquals(HttpStatusCode.OK, response.status)
         assertTrue(factory.closed)
@@ -301,12 +301,12 @@ class InvestigationRoutesContractTest {
     @Test
     fun `DELETE investigations returns 200 even when manager not exists`() = testApplication {
         val factory = FakeInvestigateManagerFactory().apply {
-            getManagerBehavior = { null }
+            getManagerBehavior = { Result.failure(InvestigationException.ManagerNotFoundException()) }
         }
         val plansManager = FakePlansManager()
         configureTestApplication(factory, plansManager)
 
-        val response = client.delete("/investigations")
+        val response = client.delete("/investigation")
 
         assertEquals(HttpStatusCode.OK, response.status)
         assertTrue(factory.closed)
@@ -341,7 +341,7 @@ private class FakeInvestigateManagerFactory : InvestigateManagerFactory {
     var createBehavior: (Plan) -> Result<InvestigateManager> = {
         Result.success(FakeInvestigateManager())
     }
-    var getManagerBehavior: () -> InvestigateManager? = { FakeInvestigateManager() }
+    var getManagerBehavior: () -> Result<InvestigateManager> = { Result.success(FakeInvestigateManager()) }
     var getStateBehavior: () -> Result<InvestigationState> = {
         Result.success(InvestigationState.Idle)
     }
@@ -351,7 +351,7 @@ private class FakeInvestigateManagerFactory : InvestigateManagerFactory {
 
     override fun create(plan: Plan): Result<InvestigateManager> = createBehavior(plan)
 
-    override fun getManager(): InvestigateManager? = getManagerBehavior()
+    override fun getManager(): Result<InvestigateManager> = getManagerBehavior()
 
     override fun getState(): Result<InvestigationState> = getStateBehavior()
 
@@ -389,7 +389,7 @@ private class FakePlansManager : PlansManager {
             Plan(
                 name = planName,
                 sites = mapOf(
-                    "liru" to mapOf(
+                    SupportedSite.Liru to mapOf(
                         "course1" to Course(
                             name = "course1",
                             url = "http://example.com/course1",

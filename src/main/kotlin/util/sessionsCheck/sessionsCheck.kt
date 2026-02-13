@@ -4,13 +4,14 @@ import domain.SupportedSite
 import infrastructure.session.SessionHost
 import service.session.SessionsManager
 
-fun sessionsCheck(sessionsManager: SessionsManager, siteNames: List<String>): Result<Map<SupportedSite, SessionHost>> {
+fun sessionsCheck(
+    sessionsManager: SessionsManager,
+    sites: List<SupportedSite>
+): Result<Map<SupportedSite, SessionHost>> {
     val notReadySites = mutableListOf<SupportedSite>()
     val readySites = mutableMapOf<SupportedSite, SessionHost>()
 
-    for (siteName in siteNames) {
-        val site = SupportedSite.fromName(siteName) ?: continue
-
+    for (site in sites) {
         val sessionHost = sessionsManager.getSessionHost(site).getOrElse {
             notReadySites.add(site)
             continue

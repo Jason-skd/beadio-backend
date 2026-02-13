@@ -24,9 +24,9 @@ sealed class InvestigationGeneralResponse : GeneralResponse<JsonElement> {
     companion object {
         fun from(state: InvestigationState): InvestigationGeneralResponse {
             return when (state) {
-                is InvestigationState.Idle -> Processing("空闲")
-                is InvestigationState.Investigating -> Processing("正在收集视频信息 (${state.completed}/${state.total})")
-                is InvestigationState.Completed -> Ready("收集完成")
+                is InvestigationState.Idle -> Processing(state.displayName)
+                is InvestigationState.Investigating -> Processing(state.displayName)
+                is InvestigationState.Completed -> Ready(state.displayName)
                 is InvestigationState.Failed -> Failed(state.displayName)
             }
         }

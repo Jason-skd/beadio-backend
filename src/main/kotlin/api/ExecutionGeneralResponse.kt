@@ -1,5 +1,6 @@
 package api
 
+import domain.SupportedSite
 import kotlinx.serialization.Serializable
 import service.execution.ExecutionState
 import service.execution.SiteExecutionState
@@ -7,7 +8,7 @@ import service.execution.SiteExecutionState
 @Serializable
 data class ExecutionProgressData(
     val planProgress: ProgressPair,
-    val sites: Map<String, SiteProgressData>
+    val sites: Map<SupportedSite, SiteProgressData>
 )
 
 @Serializable
@@ -46,18 +47,18 @@ sealed class ExecutionGeneralResponse : GeneralResponse<ExecutionProgressData> {
     companion object {
         fun from(state: ExecutionState): ExecutionGeneralResponse {
             return when (state) {
-                is ExecutionState.Idle -> Processing("空闲")
+                is ExecutionState.Idle -> Processing(state.displayName)
                 is ExecutionState.Executing -> {
-                    val progressMessages = state.siteStates.map { (siteName, siteState) ->
-                        formatSiteProgress(siteName, siteState)
+                    val progressMessages = state.siteStates.map { (site, siteState) ->
+                        "${site.name}: ${siteState.displayName}"
                     }
-                    val message = "正在执行播放任务: ${progressMessages.joinToString("; ")}"
+                    val message = "${state.displayName}: ${progressMessages.joinToString("; ")}"
 
-                    val sitesData = mutableMapOf<String, SiteProgressData>()
-                    for ((siteName, siteState) in state.siteStates) {
+                    val sitesData = mutableMapOf<SupportedSite, SiteProgressData>()
+                    for ((site, siteState) in state.siteStates) {
                         when (siteState) {
                             is SiteExecutionState.Executing -> {
-                                sitesData[siteName] = SiteProgressData(
+                                sitesData[site] = SiteProgressData(
                                     siteProgress = ProgressPair(siteState.siteWatched, siteState.siteDuration),
                                     currentVideo = VideoProgressData(
                                         name = siteState.currentVideoName,
@@ -66,12 +67,14 @@ sealed class ExecutionGeneralResponse : GeneralResponse<ExecutionProgressData> {
                                     )
                                 )
                             }
+
                             is SiteExecutionState.Completed -> {
-                                sitesData[siteName] = SiteProgressData(
+                                sitesData[site] = SiteProgressData(
                                     siteProgress = ProgressPair(siteState.siteWatched, siteState.siteDuration),
                                     currentVideo = null
                                 )
                             }
+
                             else -> {}
                         }
                     }
@@ -88,17 +91,9 @@ sealed class ExecutionGeneralResponse : GeneralResponse<ExecutionProgressData> {
 
                     Processing(message, data)
                 }
-                is ExecutionState.Completed -> Ready("播放完成")
-                is ExecutionState.Failed -> Failed(state.displayName)
-            }
-        }
 
-        private fun formatSiteProgress(siteName: String, state: SiteExecutionState): String {
-            return when (state) {
-                is SiteExecutionState.Idle -> "$siteName: 空闲"
-                is SiteExecutionState.Executing -> "$siteName: ${state.currentVideoName} (${state.completed}/${state.total})"
-                is SiteExecutionState.Completed -> "$siteName: 完成 (${state.total})"
-                is SiteExecutionState.Failed -> "$siteName: 失败"
+                is ExecutionState.Completed -> Ready(state.displayName)
+                is ExecutionState.Failed -> Failed(state.displayName)
             }
         }
     }

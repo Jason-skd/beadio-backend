@@ -1,23 +1,18 @@
 package service.investigation
 
+import domain.SupportedSite
 import infrastructure.persistent.PlanFile
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 import mu.KLogger
 import mu.KotlinLogging
-import util.state.AbstractStateMachine
+import util.state.LoggingStateMachine
 
-/**
- * InvestigateManager 实现
- * 协调多个 SiteInvestigator，聚合进度，定期保存
- *
- * 通过 InvestigateManagerFactory.create() 创建
- */
 class InvestigateManagerImpl(
-    private val siteInvestigators: Map<String, SiteInvestigator>,
+    private val siteInvestigators: Map<SupportedSite, SiteInvestigator>,
     private val planFile: PlanFile,
     private val totalVideos: Int
-) : InvestigateManager, AbstractStateMachine<InvestigationState>(InvestigationState.Idle) {
+) : InvestigateManager, LoggingStateMachine<InvestigationState>(InvestigationState.Idle) {
 
     companion object {
         const val SAVE_INTERVAL_MS = 30_000L
@@ -25,49 +20,27 @@ class InvestigateManagerImpl(
 
     override val logger: KLogger = KotlinLogging.logger {}
 
-    private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
-
     override fun start(): Result<Unit> {
         requireState<InvestigationState.Idle>().getOrElse { return Result.failure(it) }
 
         transitionTo(InvestigationState.Investigating(0, totalVideos))
 
-        // Start all site investigators
-        for ((_, investigator) in siteInvestigators) {
-            investigator.start()
-        }
+        // 启动所有 site investigator
+        siteInvestigators.values.forEach { it.start() }
 
-        // Launch monitor coroutines per site
+        // 启动监控协程
+        monitorAllSites()
+
+        return Result.success(Unit)
+    }
+
+    private fun monitorAllSites() {
         scope.launch {
             try {
-                val monitorJobs = siteInvestigators.map { (_, investigator) ->
-                    launch {
-                        investigator.state.first { state ->
-                            when (state) {
-                                is SiteInvestigationState.Investigating -> {
-                                    updateAggregatedProgress()
-                                    false
-                                }
-
-                                is SiteInvestigationState.Completed -> {
-                                    updateAggregatedProgress()
-                                    true
-                                }
-
-                                is SiteInvestigationState.Failed -> {
-                                    siteInvestigators.values.forEach { it.close() }
-                                    savePlan()
-                                    transitionTo(InvestigationState.Failed(state.exception))
-                                    true
-                                }
-
-                                else -> false
-                            }
-                        }
-                    }
+                val monitorJobs = siteInvestigators.values.map { investigator ->
+                    launch { monitorSite(investigator) }
                 }
 
-                // Launch periodic save coroutine
                 val saveJob = launch {
                     while (isActive) {
                         delay(SAVE_INTERVAL_MS)
@@ -88,13 +61,36 @@ class InvestigateManagerImpl(
                 transitionTo(InvestigationState.Failed(e))
             }
         }
-
-        return Result.success(Unit)
     }
 
-    override suspend fun cleanup() {
-        scope.cancel()
-        scope.coroutineContext[Job]?.join()
+    private suspend fun monitorSite(investigator: SiteInvestigator) {
+        investigator.state.first { state -> handleSiteState(state) }
+    }
+
+    private fun handleSiteState(state: SiteInvestigationState): Boolean {
+        return when (state) {
+            is SiteInvestigationState.Investigating -> {
+                updateAggregatedProgress()
+                false
+            }
+
+            is SiteInvestigationState.Completed -> {
+                updateAggregatedProgress()
+                true
+            }
+
+            is SiteInvestigationState.Failed -> {
+                siteInvestigators.values.forEach { it.close() }
+                savePlan()
+                transitionTo(InvestigationState.Failed(state.exception))
+                true
+            }
+
+            else -> false
+        }
+    }
+
+    override suspend fun onCleanup() {
         savePlan()
         siteInvestigators.values.forEach { it.close() }
     }
@@ -114,51 +110,57 @@ class InvestigateManagerImpl(
 
     private fun savePlan(): Result<Unit> {
         return planFile.update { currentPlan ->
-            // Read the latest state, merge investigation results
             val siteStates = siteInvestigators.mapValues { it.value.state.value }
-
             val updatedSites = currentPlan.sites.toMutableMap()
 
-            siteStates.forEach { (siteName, siteState) ->
-                when (siteState) {
-                    is SiteInvestigationState.Investigating,
-                    is SiteInvestigationState.Completed,
-                    is SiteInvestigationState.Failed -> {
-                        val results = when (siteState) {
-                            is SiteInvestigationState.Investigating -> siteState.results
-                            is SiteInvestigationState.Completed -> siteState.results
-                            is SiteInvestigationState.Failed -> siteState.results
-                        }
-
-                        results.forEach { (courseName, videos) ->
-                            val existingCourseMap = updatedSites[siteName] ?: emptyMap()
-                            val existingCourse = existingCourseMap[courseName]
-
-                            if (existingCourse != null) {
-                                val updatedVideos = existingCourse.videos.toMutableMap()
-                                videos.forEach { (videoName, videoData) ->
-                                    val existingVideo = updatedVideos[videoName]
-                                    if (existingVideo != null) {
-                                        updatedVideos[videoName] = existingVideo.copy(
-                                            finished = videoData.finished,
-                                            duration = videoData.duration,
-                                            watched = videoData.watched
-                                        )
-                                    }
-                                }
-                                val updatedCourse = existingCourse.copy(videos = updatedVideos)
-                                updatedSites[siteName] = existingCourseMap + (courseName to updatedCourse)
-                            }
-                        }
-                    }
-
-                    SiteInvestigationState.Idle -> {}
-                }
+            siteStates.forEach { (site, siteState) ->
+                updateSiteWithResults(site, siteState, updatedSites)
             }
 
             currentPlan.copy(sites = updatedSites)
         }.onFailure { exception ->
             logger.error(exception) { "Failed to save plan: ${exception.message}" }
         }
+    }
+
+    private fun updateSiteWithResults(
+        site: SupportedSite,
+        siteState: SiteInvestigationState,
+        updatedSites: MutableMap<SupportedSite, Map<String, domain.Course>>
+    ) {
+        val results = when (siteState) {
+            is SiteInvestigationState.Investigating -> siteState.results
+            is SiteInvestigationState.Completed -> siteState.results
+            is SiteInvestigationState.Failed -> siteState.results
+            SiteInvestigationState.Idle -> return
+        }
+
+        results.forEach { (courseName, videos) ->
+            updateCourseVideos(site, courseName, videos, updatedSites)
+        }
+    }
+
+    private fun updateCourseVideos(
+        site: SupportedSite,
+        courseName: String,
+        videos: Map<String, infrastructure.investigator.VideoData>,
+        updatedSites: MutableMap<SupportedSite, Map<String, domain.Course>>
+    ) {
+        val existingCourseMap = updatedSites[site] ?: return
+        val existingCourse = existingCourseMap[courseName] ?: return
+
+        val updatedVideos = existingCourse.videos.toMutableMap()
+        videos.forEach { (videoName, videoData) ->
+            updatedVideos[videoName]?.let { existingVideo ->
+                updatedVideos[videoName] = existingVideo.copy(
+                    finished = videoData.finished,
+                    duration = videoData.duration,
+                    watched = videoData.watched
+                )
+            }
+        }
+
+        val updatedCourse = existingCourse.copy(videos = updatedVideos)
+        updatedSites[site] = existingCourseMap + (courseName to updatedCourse)
     }
 }

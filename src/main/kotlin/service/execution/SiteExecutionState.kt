@@ -3,11 +3,7 @@ package service.execution
 import util.state.FailedState
 import util.state.State
 
-/**
- * SiteExecutor 状态密封类
- */
 sealed class SiteExecutionState : State {
-    abstract override val displayName: String
 
     data object Idle : SiteExecutionState() {
         override val displayName = "空闲"
@@ -34,7 +30,6 @@ sealed class SiteExecutionState : State {
     }
 
     data class Failed(
-        override val displayName: String,
         override val exception: Throwable
     ) : FailedState, SiteExecutionState()
 }

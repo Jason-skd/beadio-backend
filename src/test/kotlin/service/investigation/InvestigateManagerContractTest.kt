@@ -35,7 +35,7 @@ class InvestigateManagerContractTest {
         val plan = createPlan(
             "TestPlan",
             mapOf(
-                "Liru" to mapOf(
+                SupportedSite.Liru to mapOf(
                     "Math" to listOf(Video("Lesson1", "v1"))
                 )
             )
@@ -59,7 +59,7 @@ class InvestigateManagerContractTest {
         val plan = createPlan(
             "TestPlan",
             mapOf(
-                "Liru" to mapOf(
+                SupportedSite.Liru to mapOf(
                     "Math" to listOf(Video("Lesson1", "v1"))
                 )
             )
@@ -81,7 +81,7 @@ class InvestigateManagerContractTest {
         val plan = createPlan(
             "TestPlan",
             mapOf(
-                "Liru" to mapOf(
+                SupportedSite.Liru to mapOf(
                     "Math" to listOf(
                         Video("Lesson1", "v1", finished = true, duration = 600, watched = 570)
                     )
@@ -105,7 +105,7 @@ class InvestigateManagerContractTest {
         val plan = createPlan(
             "TestPlan",
             mapOf(
-                "Liru" to mapOf(
+                SupportedSite.Liru to mapOf(
                     "Math" to listOf(Video("Lesson1", "v1"))
                 )
             )
@@ -126,10 +126,10 @@ class InvestigateManagerContractTest {
     // region GWT-IF5: Factory.getManager
 
     @Test
-    fun `GWT-IF5 factory getManager returns null when no manager exists`() {
+    fun `GWT-IF5 factory getManager returns failure when no manager exists`() {
         val factory = createFactory()
 
-        assertNull(factory.getManager())
+        assertTrue(factory.getManager().isFailure)
     }
 
     @Test
@@ -137,7 +137,7 @@ class InvestigateManagerContractTest {
         val plan = createPlan(
             "TestPlan",
             mapOf(
-                "Liru" to mapOf(
+                SupportedSite.Liru to mapOf(
                     "Math" to listOf(Video("Lesson1", "v1"))
                 )
             )
@@ -146,7 +146,7 @@ class InvestigateManagerContractTest {
         val result = factory.create(plan)
         createdManagers.add(result.getOrThrow())
 
-        assertNotNull(factory.getManager())
+        assertTrue(factory.getManager().isSuccess)
     }
 
     // endregion
@@ -168,7 +168,7 @@ class InvestigateManagerContractTest {
         val plan = createPlan(
             "TestPlan",
             mapOf(
-                "Liru" to mapOf(
+                SupportedSite.Liru to mapOf(
                     "Math" to listOf(Video("Lesson1", "v1"))
                 )
             )
@@ -203,7 +203,7 @@ class InvestigateManagerContractTest {
         val plan = createPlan(
             "TestPlan",
             mapOf(
-                "Liru" to mapOf(
+                SupportedSite.Liru to mapOf(
                     "Math" to listOf(
                         Video("Lesson1", "v1", finished = true, duration = 600, watched = 570),
                         Video("Lesson2", "v2")
@@ -306,7 +306,7 @@ class InvestigateManagerContractTest {
         runBlocking {
             val plan = createPlan(
                 "TestPlan",
-                mapOf("Liru" to mapOf("Math" to listOf(Video("Lesson1", "v1"))))
+                mapOf(SupportedSite.Liru to mapOf("Math" to listOf(Video("Lesson1", "v1"))))
             )
             val planFile = FakePlanFile()
             planFile.create(plan)  // Initialize with plan
@@ -341,7 +341,7 @@ class InvestigateManagerContractTest {
             val expectedData = VideoData(finished = true, duration = 600, watched = 570)
             val plan = createPlan(
                 "TestPlan",
-                mapOf("Liru" to mapOf("Math" to listOf(Video("Lesson1", "v1"))))
+                mapOf(SupportedSite.Liru to mapOf("Math" to listOf(Video("Lesson1", "v1"))))
             )
             val planFile = FakePlanFile()
             planFile.create(plan)  // Initialize with plan
@@ -355,10 +355,10 @@ class InvestigateManagerContractTest {
 
             val savedPlan = planFile.savedPlan
             assertNotNull(savedPlan)
-            val video = savedPlan.sites["Liru"]?.get("Math")?.videos?.get("Lesson1")
+            val video = savedPlan.sites[SupportedSite.Liru]?.get("Math")?.videos?.get("Lesson1")
             assertNotNull(video)
-            // Investigation only writes duration/watched, preserves existing finished
-            assertEquals(false, video.finished) // Playback owns finished; initial plan has false
+            // Investigation writes finished/duration/watched from VideoData
+            assertEquals(true, video.finished)
             assertEquals(600, video.duration)
             assertEquals(570, video.watched)
         }
@@ -428,7 +428,7 @@ class InvestigateManagerContractTest {
 
     private fun createPlan(
         name: String,
-        sites: Map<String, Map<String, List<Video>>>
+        sites: Map<SupportedSite, Map<String, List<Video>>>
     ): Plan {
         val planSites = sites.mapValues { (_, courses) ->
             courses.mapValues { (courseName, videos) ->
@@ -467,7 +467,7 @@ class InvestigateManagerContractTest {
             planFileFactory = { planName ->
                 planFile ?: FakePlanFile().apply {
                     // Initialize with a default plan
-                    create(createPlan(planName, mapOf("Liru" to mapOf("Math" to listOf(Video("Lesson1", "v1"))))))
+                    create(createPlan(planName, mapOf(SupportedSite.Liru to mapOf("Math" to listOf(Video("Lesson1", "v1"))))))
                 }
             }
         )
@@ -483,7 +483,7 @@ class InvestigateManagerContractTest {
         val plan = createPlan(
             "TestPlan",
             mapOf(
-                "Liru" to mapOf(
+                SupportedSite.Liru to mapOf(
                     "Math" to listOf(Video("Lesson1", "v1"))
                 )
             )

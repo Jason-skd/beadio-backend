@@ -1,12 +1,10 @@
 package service.session
 
-import infrastructure.session.SessionCreatingException
 import infrastructure.session.SessionHost
 import util.state.FailedState
 import util.state.State
 
 sealed class SessionState : State {
-    abstract override val displayName: String
 
     data object Idle : SessionState() {
         override val displayName: String
@@ -33,11 +31,5 @@ sealed class SessionState : State {
             get() = "Session已准备就绪!🎉"
     }
 
-    data class Failed(override val exception: Throwable) : FailedState, SessionState() {
-        override val displayName: String
-            get() = when (exception) {
-                is SessionCreatingException -> exception.displayName
-                else -> exception.message ?: "未知错误!"
-            }
-    }
+    data class Failed(override val exception: Throwable) : FailedState, SessionState()
 }

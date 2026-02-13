@@ -1,6 +1,7 @@
 package api
 
 import domain.InvalidStateException
+import io.ktor.http.*
 import kotlinx.serialization.Serializable
 import service.investigation.InvestigationException
 import service.plan.PlanNotFoundException
@@ -14,7 +15,22 @@ data class InvestigationExceptionResponse(
 ) : ExceptionResponse<List<String>> {
 
     companion object {
-        fun from(exception: InvestigationException): InvestigationExceptionResponse {
+        fun resolve(ex: Throwable): Pair<HttpStatusCode, InvestigationExceptionResponse>? = when (ex) {
+            is InvestigationException -> statusFor(ex) to from(ex)
+            is InvalidStateException -> HttpStatusCode.Conflict to from(ex)
+            is SessionsNotReadyException -> HttpStatusCode.Conflict to from(ex)
+            is PlanNotFoundException -> HttpStatusCode.NotFound to from(ex)
+            else -> null
+        }
+
+        private fun statusFor(ex: InvestigationException): HttpStatusCode = when (ex) {
+            is InvestigationException.AllVideosCollectedException -> HttpStatusCode.Conflict
+            is InvestigationException.ManagerAlreadyExistsException -> HttpStatusCode.Conflict
+            is InvestigationException.ManagerNotFoundException -> HttpStatusCode.NotFound
+            is InvestigationException.PlanSaveFailedException -> HttpStatusCode.InternalServerError
+        }
+
+        private fun from(exception: InvestigationException): InvestigationExceptionResponse {
             return when (exception) {
                 is InvestigationException.AllVideosCollectedException -> InvestigationExceptionResponse(
                     message = exception.displayName,
@@ -38,26 +54,20 @@ data class InvestigationExceptionResponse(
             }
         }
 
-        fun from(exception: InvalidStateException): InvestigationExceptionResponse {
-            return InvestigationExceptionResponse(
-                message = exception.displayName,
-                exceptionType = InvestigationExceptionType.INVALID_STATE
-            )
-        }
+        private fun from(exception: InvalidStateException) = InvestigationExceptionResponse(
+            message = exception.displayName,
+            exceptionType = InvestigationExceptionType.INVALID_STATE
+        )
 
-        fun from(exception: SessionsNotReadyException): InvestigationExceptionResponse {
-            return InvestigationExceptionResponse(
-                message = exception.displayName,
-                exceptionType = InvestigationExceptionType.SESSIONS_NOT_READY,
-                data = exception.notReadySites.map { it.name }
-            )
-        }
+        private fun from(exception: SessionsNotReadyException) = InvestigationExceptionResponse(
+            message = exception.displayName,
+            exceptionType = InvestigationExceptionType.SESSIONS_NOT_READY,
+            data = exception.notReadySites.map { it.name }
+        )
 
-        fun from(exception: PlanNotFoundException): InvestigationExceptionResponse {
-            return InvestigationExceptionResponse(
-                message = exception.displayName,
-                exceptionType = InvestigationExceptionType.PLAN_NOT_FOUND
-            )
-        }
+        private fun from(exception: PlanNotFoundException) = InvestigationExceptionResponse(
+            message = exception.displayName,
+            exceptionType = InvestigationExceptionType.PLAN_NOT_FOUND
+        )
     }
 }

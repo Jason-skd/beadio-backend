@@ -256,30 +256,6 @@ class SiteExecutorContractTest {
 
     // endregion
 
-    // region 异常 displayName
-
-    @Test
-    fun `VideoPlaybackFailedException has correct displayName`() {
-        val exception = SiteExecutionException.VideoPlaybackFailedException(
-            "Lesson1",
-            RuntimeException("error")
-        )
-
-        assertTrue(exception.displayName.contains("Lesson1"))
-    }
-
-    @Test
-    fun `VideoInvestigationFailedException has correct displayName`() {
-        val exception = SiteExecutionException.VideoInvestigationFailedException(
-            "Lesson1",
-            RuntimeException("error")
-        )
-
-        assertTrue(exception.displayName.contains("Lesson1"))
-    }
-
-    // endregion
-
     // region helper methods
 
     private fun createExecutor(

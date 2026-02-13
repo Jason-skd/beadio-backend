@@ -133,7 +133,7 @@ class PlanRoutesContractTest {
     @Test
     fun `GET plans_new returns 200 with Processing state`() = testApplication {
         val factory = FakePlanCreationManagerFactory().apply {
-            getStateBehavior = { Result.success(PlanCreationState.FetchingCourses(listOf("liru"), 2)) }
+            getStateBehavior = { Result.success(PlanCreationState.FetchingCourses(listOf(SupportedSite.Liru), 2)) }
         }
         configureTestApplication(factory)
 
@@ -150,8 +150,8 @@ class PlanRoutesContractTest {
 
     @Test
     fun `GET plans_new returns 200 with Ready state and courses data`() = testApplication {
-        val courses = mapOf(
-            "liru" to listOf(
+        val courses: Map<SupportedSite, List<FetchedCourse>> = mapOf(
+            SupportedSite.Liru to listOf(
                 FetchedCourse("Course 1", "http://example.com/1"),
                 FetchedCourse("Course 2", "http://example.com/2")
             )
@@ -169,7 +169,7 @@ class PlanRoutesContractTest {
         // Parse the data as JSON to check courses structure
         val jsonBody = Json.parseToJsonElement(response.bodyAsText()).jsonObject
         val data = jsonBody["data"]!!.jsonObject
-        assertEquals(2, data["liru"]!!.jsonArray.size)
+        assertEquals(2, data["Liru"]!!.jsonArray.size)
     }
 
     // endregion
@@ -240,7 +240,7 @@ class PlanRoutesContractTest {
             setState(PlanCreationState.FetchingCourses(emptyList(), 1))
         }
         val factory = FakePlanCreationManagerFactory().apply {
-            getManagerBehavior = { manager }
+            getManagerBehavior = { Result.success(manager) }
         }
         configureTestApplication(factory)
 
@@ -263,7 +263,7 @@ class PlanRoutesContractTest {
             }
         }
         val factory = FakePlanCreationManagerFactory().apply {
-            getManagerBehavior = { manager }
+            getManagerBehavior = { Result.success(manager) }
         }
         configureTestApplication(factory)
 
@@ -281,7 +281,7 @@ class PlanRoutesContractTest {
     @Test
     fun `POST plans_new_courses returns 404 when manager not found`() = testApplication {
         val factory = FakePlanCreationManagerFactory().apply {
-            getManagerBehavior = { null }
+            getManagerBehavior = { Result.failure(PlanCreationException.ManagerNotFoundException()) }
         }
         configureTestApplication(factory)
 
@@ -299,10 +299,10 @@ class PlanRoutesContractTest {
     @Test
     fun `POST plans_new_videos returns 200 with Processing state`() = testApplication {
         val manager = FakePlanCreationManager().apply {
-            setState(PlanCreationState.FetchingVideos(mapOf("liru" to Pair(0, 3))))
+            setState(PlanCreationState.FetchingVideos(mapOf(SupportedSite.Liru to Pair(0, 3))))
         }
         val factory = FakePlanCreationManagerFactory().apply {
-            getManagerBehavior = { manager }
+            getManagerBehavior = { Result.success(manager) }
         }
         configureTestApplication(factory)
 
@@ -328,7 +328,7 @@ class PlanRoutesContractTest {
             }
         }
         val factory = FakePlanCreationManagerFactory().apply {
-            getManagerBehavior = { manager }
+            getManagerBehavior = { Result.success(manager) }
         }
         configureTestApplication(factory)
 
@@ -349,7 +349,7 @@ class PlanRoutesContractTest {
     @Test
     fun `POST plans_new_videos returns 404 when manager not found`() = testApplication {
         val factory = FakePlanCreationManagerFactory().apply {
-            getManagerBehavior = { null }
+            getManagerBehavior = { Result.failure(PlanCreationException.ManagerNotFoundException()) }
         }
         configureTestApplication(factory)
 
@@ -373,7 +373,7 @@ class PlanRoutesContractTest {
             setState(PlanCreationState.Completed("my-plan"))
         }
         val factory = FakePlanCreationManagerFactory().apply {
-            getManagerBehavior = { manager }
+            getManagerBehavior = { Result.success(manager) }
         }
         configureTestApplication(factory)
 
@@ -401,7 +401,7 @@ class PlanRoutesContractTest {
             }
         }
         val factory = FakePlanCreationManagerFactory().apply {
-            getManagerBehavior = { manager }
+            getManagerBehavior = { Result.success(manager) }
         }
         configureTestApplication(factory)
 
@@ -422,7 +422,7 @@ class PlanRoutesContractTest {
     @Test
     fun `PUT plans_new returns 404 when manager not found`() = testApplication {
         val factory = FakePlanCreationManagerFactory().apply {
-            getManagerBehavior = { null }
+            getManagerBehavior = { Result.failure(PlanCreationException.ManagerNotFoundException()) }
         }
         configureTestApplication(factory)
 
@@ -458,7 +458,7 @@ class PlanRoutesContractTest {
     @Test
     fun `DELETE plans_new returns 200 even when manager not exists`() = testApplication {
         val factory = FakePlanCreationManagerFactory().apply {
-            getManagerBehavior = { null }
+            getManagerBehavior = { Result.failure(PlanCreationException.ManagerNotFoundException()) }
         }
         configureTestApplication(factory)
 
@@ -494,9 +494,9 @@ private class FakePlanCreationManagerFactory : PlanCreationManagerFactory {
     var createBehavior: (List<SupportedSite>) -> Result<PlanCreationManager> = {
         Result.success(FakePlanCreationManager())
     }
-    var getManagerBehavior: () -> PlanCreationManager? = { FakePlanCreationManager() }
+    var getManagerBehavior: () -> Result<PlanCreationManager> = { Result.success(FakePlanCreationManager()) }
     var getStateBehavior: () -> Result<PlanCreationState> = {
-        Result.success(PlanCreationState.Idle(listOf("liru")))
+        Result.success(PlanCreationState.Idle(listOf(SupportedSite.Liru)))
     }
 
     var closed = false
@@ -504,7 +504,7 @@ private class FakePlanCreationManagerFactory : PlanCreationManagerFactory {
 
     override fun create(sites: List<SupportedSite>): Result<PlanCreationManager> = createBehavior(sites)
 
-    override fun getManager(): PlanCreationManager? = getManagerBehavior()
+    override fun getManager(): Result<PlanCreationManager> = getManagerBehavior()
 
     override fun getState(): Result<PlanCreationState> = getStateBehavior()
 
@@ -518,11 +518,11 @@ private class FakePlanCreationManagerFactory : PlanCreationManagerFactory {
  */
 private class FakePlanCreationManager : PlanCreationManager {
 
-    private val _state = MutableStateFlow<PlanCreationState>(PlanCreationState.Idle(listOf("liru")))
+    private val _state = MutableStateFlow<PlanCreationState>(PlanCreationState.Idle(listOf(SupportedSite.Liru)))
     override val state: StateFlow<PlanCreationState> = _state
 
     var fetchAllCoursesBehavior: () -> Result<Unit> = { Result.success(Unit) }
-    var fetchVideosBehavior: (Map<String, List<Int>>) -> Result<Unit> = { Result.success(Unit) }
+    var fetchVideosBehavior: (Map<SupportedSite, List<Int>>) -> Result<Unit> = { Result.success(Unit) }
     var savePlanBehavior: (String) -> Result<Unit> = { Result.success(Unit) }
 
     fun setState(newState: PlanCreationState) {
@@ -531,7 +531,7 @@ private class FakePlanCreationManager : PlanCreationManager {
 
     override fun fetchAllCourses(): Result<Unit> = fetchAllCoursesBehavior()
 
-    override fun fetchVideos(selection: Map<String, List<Int>>): Result<Unit> = fetchVideosBehavior(selection)
+    override fun fetchVideos(selection: Map<SupportedSite, List<Int>>): Result<Unit> = fetchVideosBehavior(selection)
 
     override fun savePlan(planName: String): Result<Unit> = savePlanBehavior(planName)
 

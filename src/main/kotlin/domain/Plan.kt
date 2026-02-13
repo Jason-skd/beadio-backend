@@ -5,5 +5,5 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class Plan(
     val name: String,
-    val sites: Map<String, Map<String, Course>> = emptyMap()
+    val sites: Map<SupportedSite, Map<String, Course>> = emptyMap()
 )

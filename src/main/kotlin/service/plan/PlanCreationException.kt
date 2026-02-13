@@ -3,19 +3,11 @@ package service.plan
 import util.logger.CustomException
 import util.logger.LogLevel
 
-/**
- * PlanCreationManager 相关异常
- * 仅包含 Factory 层抛出的管理器生命周期异常和保存异常
- * 状态机运行时的异常直接穿透自 SitePlanCreationException
- */
 sealed class PlanCreationException(
     message: String,
     cause: Throwable? = null
 ) : CustomException(message, cause) {
 
-    /**
-     * 计划保存失败异常
-     */
     class PlanSaveFailedException(
         val planName: String,
         cause: Throwable
@@ -27,9 +19,6 @@ sealed class PlanCreationException(
         override val displayName = "保存计划 $planName 失败"
     }
 
-    /**
-     * 计划创建管理器已存在异常
-     */
     class ManagerAlreadyExistsException : PlanCreationException(
         message = "Plan creation manager already exists"
     ) {
@@ -37,9 +26,6 @@ sealed class PlanCreationException(
         override val displayName = "计划创建器已存在"
     }
 
-    /**
-     * 计划创建管理器不存在异常
-     */
     class ManagerNotFoundException : PlanCreationException(
         message = "Plan creation manager not found"
     ) {

@@ -10,10 +10,8 @@ enum class PlanExceptionType : ExceptionType {
     SESSIONS_NOT_READY,
     PLAN_SAVE_FAILED,
 
-    // SitePlanCreationException (Creator 层穿透)
+    // SitePlanCreationException (Creator 层)
     INDEX_OUT_OF_BOUNDS,
-    COURSE_FETCH_FAILED,
-    VIDEO_FETCH_FAILED,
 
     // InvalidStateException
     INVALID_STATE,

@@ -4,28 +4,18 @@ import infrastructure.persistent.TokenFile
 import infrastructure.session.Authenticator
 import infrastructure.session.SessionCreatingException
 import infrastructure.session.SessionHost
-import kotlinx.coroutines.*
+import kotlinx.coroutines.launch
 import mu.KLogger
 import mu.KotlinLogging
-import util.state.AbstractStateMachine
+import util.state.LoggingStateMachine
 
-/**
- * SessionStateMachine 实现
- * 管理单个网站的 session 创建和认证流程
- *
- * start() 是 fire-and-forget：
- * - 内部状态校验，不符合返回 Result.failure
- * - 实际工作在后台协程中异步执行
- * - 结果通过 state 呈现
- */
 class SessionStateMachineImpl(
     private val tokenFile: TokenFile,
     private val authenticator: Authenticator,
     private val sessionHostFactory: (token: String) -> SessionHost
-) : SessionStateMachine, AbstractStateMachine<SessionState>(SessionState.Idle) {
+) : SessionStateMachine, LoggingStateMachine<SessionState>(SessionState.Idle) {
 
     override val logger: KLogger = KotlinLogging.logger {}
-    private val scope = CoroutineScope(Dispatchers.Default)
 
     override fun start(): Result<Unit> {
         requireState<SessionState.Idle>().getOrElse { return Result.failure(it) }
@@ -82,12 +72,7 @@ class SessionStateMachineImpl(
         return Result.success(Unit)
     }
 
-    override suspend fun cleanup() {
-        scope.cancel()
-
-        scope.coroutineContext[Job]?.join()
-
-        // 3. 清理资源（这会在所有协程取消后执行）
+    override suspend fun onCleanup() {
         val currentState = state.value
         if (currentState is SessionState.Ready) {
             currentState.sessionHost.close()
@@ -95,10 +80,6 @@ class SessionStateMachineImpl(
         authenticator.close()
     }
 
-    /**
-     * 检查是否有已保存的 token
-     * @return Result<String?> 成功时返回 token（null为无token），失败时返回错误
-     */
     private fun checkSavedToken(): Result<String?> {
         return if (tokenFile.hasEntity()) {
             tokenFile.read()
@@ -107,10 +88,6 @@ class SessionStateMachineImpl(
         }
     }
 
-    /**
-     * 验证 token 是否有效
-     * @return Result<Boolean> 成功时返回 true/false，失败时返回错误
-     */
     private fun validateToken(token: String): Result<Boolean> = runCatching {
         val sessionHost = sessionHostFactory(token)
         sessionHost.isAuthenticated().fold(

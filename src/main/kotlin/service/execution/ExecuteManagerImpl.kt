@@ -1,23 +1,18 @@
 package service.execution
 
+import domain.SupportedSite
 import infrastructure.persistent.PlanFile
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
 import mu.KLogger
 import mu.KotlinLogging
-import util.state.AbstractStateMachine
+import util.state.LoggingStateMachine
 
-/**
- * ExecuteManager 实现
- * 协调多个 SiteExecutor，聚合状态，定期保存，失败时重试
- *
- * 通过 ExecuteManagerFactory.create() 创建
- */
 class ExecuteManagerImpl(
-    private val siteExecutorFactory: (String) -> SiteExecutor,
+    private val siteExecutorFactory: (SupportedSite) -> SiteExecutor,
     private val planFile: PlanFile,
-    private val siteNames: List<String>
-) : ExecuteManager, AbstractStateMachine<ExecutionState>(ExecutionState.Idle) {
+    private val sites: List<SupportedSite>
+) : ExecuteManager, LoggingStateMachine<ExecutionState>(ExecutionState.Idle) {
 
     companion object {
         const val SAVE_INTERVAL_MS = 30_000L
@@ -26,34 +21,33 @@ class ExecuteManagerImpl(
 
     override val logger: KLogger = KotlinLogging.logger {}
 
-    private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
-    private val siteExecutors = mutableMapOf<String, SiteExecutor>()
-    private val retryCount = mutableMapOf<String, Int>()
+    private val siteExecutors = mutableMapOf<SupportedSite, SiteExecutor>()
+    private val retryCount = mutableMapOf<SupportedSite, Int>()
 
     override fun start(): Result<Unit> {
         requireState<ExecutionState.Idle>().getOrElse { return Result.failure(it) }
 
-        // Initialize executors
-        for (siteName in siteNames) {
-            siteExecutors[siteName] = siteExecutorFactory(siteName)
-            retryCount[siteName] = 0
+        // 初始化 executor
+        for (site in sites) {
+            siteExecutors[site] = siteExecutorFactory(site)
+            retryCount[site] = 0
         }
 
         transitionTo(ExecutionState.Executing(getSiteStates()))
 
-        // Start all site executors
+        // 启动所有 site executor
         for ((_, executor) in siteExecutors) {
             executor.start()
         }
 
-        // Launch monitor coroutines per site
+        // 启动监控协程
         scope.launch {
             try {
-                val monitorJobs = siteExecutors.map { (siteName, executor) ->
-                    launch { siteMonitorJob(siteName, executor) }
+                val monitorJobs = siteExecutors.map { (site, executor) ->
+                    launch { siteMonitorJob(site, executor) }
                 }
 
-                // Launch periodic save coroutine
+                // 启动定期保存协程
                 val saveJob = launch {
                     while (isActive) {
                         delay(SAVE_INTERVAL_MS)
@@ -78,9 +72,7 @@ class ExecuteManagerImpl(
         return Result.success(Unit)
     }
 
-    override suspend fun cleanup() {
-        scope.cancel()
-        scope.coroutineContext[Job]?.join()
+    override suspend fun onCleanup() {
         savePlan()
         siteExecutors.values.forEach { it.close() }
     }
@@ -89,42 +81,37 @@ class ExecuteManagerImpl(
         transitionTo(ExecutionState.Executing(getSiteStates()))
     }
 
-    private fun getSiteStates(): Map<String, SiteExecutionState> {
+    private fun getSiteStates(): Map<SupportedSite, SiteExecutionState> {
         return siteExecutors.mapValues { it.value.state.value }
     }
 
-    private fun handleSiteFailure(siteName: String, executor: SiteExecutor, failedState: SiteExecutionState.Failed) {
-        val currentRetries = retryCount[siteName] ?: 0
+    private fun handleSiteFailure(site: SupportedSite, executor: SiteExecutor, failedState: SiteExecutionState.Failed) {
+        val currentRetries = retryCount[site] ?: 0
 
         if (currentRetries < MAX_RETRIES) {
-            logger.warn { "Site $siteName failed, retrying ($currentRetries/$MAX_RETRIES)" }
-            retryCount[siteName] = currentRetries + 1
+            logger.warn { "Site ${site.name} failed, retrying ($currentRetries/$MAX_RETRIES)" }
+            retryCount[site] = currentRetries + 1
 
-            // Close failed executor
+            // 关闭失败的 executor
             executor.close()
 
-            // Create new executor and restart
-            val newExecutor = siteExecutorFactory(siteName)
-            siteExecutors[siteName] = newExecutor
+            // 创建新的 executor 并重启
+            val newExecutor = siteExecutorFactory(site)
+            siteExecutors[site] = newExecutor
             newExecutor.start()
 
-            // Re-launch monitor for this site
+            // 重新启动该站点的监控
             scope.launch {
-                siteMonitorJob(siteName, newExecutor)
+                siteMonitorJob(site, newExecutor)
             }
         } else {
-            logger.error { "Site $siteName failed after $MAX_RETRIES retries" }
             siteExecutors.values.forEach { it.close() }
             savePlan()
-            transitionTo(
-                ExecutionState.Failed(
-                    ExecutionException.SiteExecutionFailedException(siteName, failedState.exception)
-                )
-            )
+            transitionTo(ExecutionState.Failed(failedState.exception))
         }
     }
 
-    private suspend fun siteMonitorJob(siteName: String, executor: SiteExecutor) = run {
+    private suspend fun siteMonitorJob(site: SupportedSite, executor: SiteExecutor) = run {
         executor.state.first { state ->
             when (state) {
                 is SiteExecutionState.Executing -> {
@@ -138,7 +125,7 @@ class ExecuteManagerImpl(
                 }
 
                 is SiteExecutionState.Failed -> {
-                    handleSiteFailure(siteName, executor, state)
+                    handleSiteFailure(site, executor, state)
                     true
                 }
 
@@ -152,15 +139,14 @@ class ExecuteManagerImpl(
             val siteStates = siteExecutors.mapValues { it.value.state.value }
             val updatedSites = currentPlan.sites.toMutableMap()
 
-            siteStates.forEach { (siteName, siteState) ->
+            siteStates.forEach { (site, siteState) ->
                 when (siteState) {
                     is SiteExecutionState.Executing,
                     is SiteExecutionState.Completed -> {
-                        val existingCourseMap = updatedSites[siteName] ?: emptyMap()
+                        val existingCourseMap = updatedSites[site] ?: emptyMap()
 
-                        updatedSites[siteName] = existingCourseMap.mapValues { (_, course) ->
+                        updatedSites[site] = existingCourseMap.mapValues { (_, course) ->
                             val updatedVideos = course.videos.mapValues { (_, video) ->
-                                // Mark as finished if completed
                                 if (siteState is SiteExecutionState.Completed) {
                                     video.copy(finished = true)
                                 } else {

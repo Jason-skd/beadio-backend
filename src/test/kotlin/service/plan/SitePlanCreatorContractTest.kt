@@ -2,6 +2,7 @@ package service.plan
 
 import com.microsoft.playwright.Page
 import domain.InvalidStateException
+import domain.SupportedSite
 import domain.Video
 import infrastructure.fetcher.CourseFetcher
 import infrastructure.fetcher.FetchedCourse
@@ -390,7 +391,7 @@ class SitePlanCreatorContractTest {
 
     @Test
     fun `CourseFetchFailedException has correct displayName`() {
-        val exception = SitePlanCreationException.CourseFetchFailedException(
+        val exception = FetcherException.CourseFetchFailedException(
             "TestSite",
             RuntimeException("exception")
         )
@@ -400,7 +401,7 @@ class SitePlanCreatorContractTest {
 
     @Test
     fun `VideoFetchFailedException has correct displayName`() {
-        val exception = SitePlanCreationException.VideoFetchFailedException(
+        val exception = FetcherException.VideoFetchFailedException(
             "AdvancedMath",
             RuntimeException("exception")
         )
@@ -419,7 +420,7 @@ class SitePlanCreatorContractTest {
         fetchDelay: Long = 0
     ): SitePlanCreator {
         val creator = SitePlanCreatorImpl(
-            siteName = "TestSite",
+            site = SupportedSite.Liru,
             sessionHost = sessionHost,
             courseFetcher = TestCourseFetcher(coursesResult, fetchDelay),
             videoFetcher = TestVideoFetcher(videosResultMap, fetchDelay)

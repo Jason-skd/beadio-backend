@@ -1,5 +1,6 @@
 package api
 
+import io.ktor.http.*
 import kotlinx.serialization.Serializable
 import service.session.SessionManagerException
 
@@ -11,15 +12,24 @@ data class SessionExceptionResponse(
     override val data: Unit? get() = null
 
     companion object {
-        fun from(ex: SessionManagerException): SessionExceptionResponse {
-            return SessionExceptionResponse(
-                message = ex.displayName,
-                exceptionType = when (ex) {
-                    is SessionManagerException.SessionAlreadyExistsException -> SessionExceptionType.SESSION_ALREADY_EXISTS
-                    is SessionManagerException.SessionNotFoundException -> SessionExceptionType.SESSION_NOT_FOUND
-                    is SessionManagerException.SessionNotReadyException -> SessionExceptionType.SESSION_NOT_READY
-                }
-            )
+        fun resolve(ex: Throwable): Pair<HttpStatusCode, SessionExceptionResponse>? = when (ex) {
+            is SessionManagerException -> statusFor(ex) to from(ex)
+            else -> null
         }
+
+        private fun statusFor(ex: SessionManagerException): HttpStatusCode = when (ex) {
+            is SessionManagerException.SessionAlreadyExistsException -> HttpStatusCode.Conflict
+            is SessionManagerException.SessionNotFoundException -> HttpStatusCode.NotFound
+            is SessionManagerException.SessionNotReadyException -> HttpStatusCode.Conflict
+        }
+
+        private fun from(ex: SessionManagerException) = SessionExceptionResponse(
+            message = ex.displayName,
+            exceptionType = when (ex) {
+                is SessionManagerException.SessionAlreadyExistsException -> SessionExceptionType.SESSION_ALREADY_EXISTS
+                is SessionManagerException.SessionNotFoundException -> SessionExceptionType.SESSION_NOT_FOUND
+                is SessionManagerException.SessionNotReadyException -> SessionExceptionType.SESSION_NOT_READY
+            }
+        )
     }
 }

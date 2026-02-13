@@ -27,10 +27,9 @@ val planModule = module {
 
         PlanCreationManagerFactoryImpl(
             sessionsManager = sessionsManager,
-            sitePlanCreatorFactory = { siteName: String, sessionHost: SessionHost ->
-                val site = SupportedSite.fromName(siteName)!!
+            sitePlanCreatorFactory = { site: SupportedSite, sessionHost: SessionHost ->
                 SitePlanCreatorImpl(
-                    siteName = siteName,
+                    site = site,
                     sessionHost = sessionHost,
                     courseFetcher = site.courseFetcherFactory(),
                     videoFetcher = site.videoFetcherFactory()

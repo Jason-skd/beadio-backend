@@ -2,30 +2,24 @@ package service.plan
 
 import domain.Course
 import domain.Plan
+import domain.SupportedSite
 import infrastructure.fetcher.FetchedCourse
 import infrastructure.persistent.PlanFile
-import kotlinx.coroutines.*
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import mu.KLogger
 import mu.KotlinLogging
-import util.state.AbstractStateMachine
+import util.state.LoggingStateMachine
 
-/**
- * PlanCreationManager 实现
- * 协调多个 SitePlanCreator 实例，管理整体计划创建流程
- *
- * 通过 PlanCreationManagerFactory.create() 创建
- */
 class PlanCreationManagerImpl(
-    private val creators: Map<String, SitePlanCreator>,
+    private val creators: Map<SupportedSite, SitePlanCreator>,
     private val planFileFactory: (String) -> PlanFile
-) : PlanCreationManager, AbstractStateMachine<PlanCreationState>(
+) : PlanCreationManager, LoggingStateMachine<PlanCreationState>(
     PlanCreationState.Idle(creators.keys.toList())
 ) {
 
     override val logger: KLogger = KotlinLogging.logger {}
-
-    private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
 
     override fun fetchAllCourses(): Result<Unit> {
         requireState<PlanCreationState.Idle>().getOrElse { return Result.failure(it) }
@@ -34,8 +28,8 @@ class PlanCreationManagerImpl(
 
         scope.launch {
             try {
-                val results = mutableMapOf<String, List<FetchedCourse>>()
-                val completedSites = mutableListOf<String>()
+                val results = mutableMapOf<SupportedSite, List<FetchedCourse>>()
+                val completedSites = mutableListOf<SupportedSite>()
 
                 // 启动所有网站的课程收集
                 creators.forEach { (_, creator) ->
@@ -43,7 +37,7 @@ class PlanCreationManagerImpl(
                 }
 
                 // 等待所有网站完成
-                for ((siteName, creator) in creators) {
+                for ((site, creator) in creators) {
                     val terminalState = creator.state.first { state ->
                         state is SitePlanCreationState.CoursesReady || state is SitePlanCreationState.Failed
                     }
@@ -55,8 +49,8 @@ class PlanCreationManagerImpl(
                     }
 
                     terminalState as SitePlanCreationState.CoursesReady
-                    results[siteName] = terminalState.courses
-                    completedSites.add(siteName)
+                    results[site] = terminalState.courses
+                    completedSites.add(site)
                     transitionTo(PlanCreationState.FetchingCourses(completedSites.toList(), creators.size))
                 }
 
@@ -71,7 +65,7 @@ class PlanCreationManagerImpl(
         return Result.success(Unit)
     }
 
-    override fun fetchVideos(selection: Map<String, List<Int>>): Result<Unit> {
+    override fun fetchVideos(selection: Map<SupportedSite, List<Int>>): Result<Unit> {
         requireState<PlanCreationState.AwaitingCourseSelection>()
             .getOrElse { return Result.failure(it) }
 
@@ -81,8 +75,8 @@ class PlanCreationManagerImpl(
         scope.launch {
             try {
                 // 启动所有网站的视频收集
-                for ((siteName, indices) in selection) {
-                    val creator = creators[siteName]!!
+                for ((site, indices) in selection) {
+                    val creator = creators[site]!!
                     getOrTransitionFailed(creator.fetchVideos(indices)) {
                         creators.values.forEach { it.close() }
                         PlanCreationState.Failed(it)
@@ -90,8 +84,8 @@ class PlanCreationManagerImpl(
                 }
 
                 // 等待所有网站完成
-                for ((siteName, _) in selection) {
-                    val creator = creators[siteName]!!
+                for ((site, _) in selection) {
+                    val creator = creators[site]!!
 
                     val terminalState = creator.state.first { state ->
                         state is SitePlanCreationState.VideosReady || state is SitePlanCreationState.Failed
@@ -119,11 +113,11 @@ class PlanCreationManagerImpl(
         requireState<PlanCreationState.AwaitingPlanSave>().getOrElse { return Result.failure(it) }
 
         // 收集所有 Creator 的视频数据
-        val sites = mutableMapOf<String, Map<String, Course>>()
-        for ((siteName, creator) in creators) {
+        val sites = mutableMapOf<SupportedSite, Map<String, Course>>()
+        for ((site, creator) in creators) {
             val creatorState = creator.state.value
             if (creatorState is SitePlanCreationState.VideosReady) {
-                sites[siteName] = creatorState.courses.associateBy { it.name }
+                sites[site] = creatorState.courses.associateBy { it.name }
             }
         }
 
@@ -143,9 +137,7 @@ class PlanCreationManagerImpl(
         )
     }
 
-    override suspend fun cleanup() {
-        scope.cancel()
-        scope.coroutineContext[Job]?.join()
+    override suspend fun onCleanup() {
         creators.values.forEach { it.close() }
     }
 }

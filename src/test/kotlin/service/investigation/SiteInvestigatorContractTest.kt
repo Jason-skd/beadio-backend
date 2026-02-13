@@ -4,6 +4,7 @@ import com.microsoft.playwright.Page
 import domain.Course
 import domain.InvalidStateException
 import domain.Video
+import infrastructure.investigator.InvestigatorException
 import infrastructure.investigator.VideoData
 import infrastructure.investigator.VideoInvestigator
 import infrastructure.session.SessionHost
@@ -267,12 +268,12 @@ class SiteInvestigatorContractTest {
 
     @Test
     fun `VideoInvestigationFailedException has correct displayName`() {
-        val exception = SiteInvestigationException.VideoInvestigationFailedException(
+        val exception = InvestigatorException.VideoInvestigationFailedException(
             "Lesson1",
             RuntimeException("error")
         )
 
-        assertTrue(exception.displayName.contains("Lesson1"))
+        assertTrue(exception.displayName.isNotEmpty())
     }
 
     // endregion

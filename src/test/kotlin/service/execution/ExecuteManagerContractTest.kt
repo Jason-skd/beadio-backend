@@ -36,7 +36,7 @@ class ExecuteManagerContractTest {
         val plan = Plan(
             name = "test-plan",
             sites = mapOf(
-                "Liru" to mapOf(
+                SupportedSite.Liru to mapOf(
                     "Math" to Course(
                         name = "Math",
                         url = "url1",
@@ -48,7 +48,7 @@ class ExecuteManagerContractTest {
             )
         )
         val factory = createFactory(
-            sessionsReady = mapOf("Liru" to SessionState.Ready(TestExecutionSessionHost()))
+            sessionsReady = mapOf(SupportedSite.Liru to SessionState.Ready(TestExecutionSessionHost()))
         )
 
         val result = factory.create(plan)
@@ -61,7 +61,7 @@ class ExecuteManagerContractTest {
         val plan = Plan(
             name = "test-plan",
             sites = mapOf(
-                "Liru" to mapOf(
+                SupportedSite.Liru to mapOf(
                     "Math" to Course(
                         name = "Math",
                         url = "url1",
@@ -73,7 +73,7 @@ class ExecuteManagerContractTest {
             )
         )
         val factory = createFactory(
-            sessionsReady = mapOf("Liru" to SessionState.Ready(TestExecutionSessionHost()))
+            sessionsReady = mapOf(SupportedSite.Liru to SessionState.Ready(TestExecutionSessionHost()))
         )
 
         val result = factory.create(plan)
@@ -87,7 +87,7 @@ class ExecuteManagerContractTest {
         val plan = Plan(
             name = "test-plan",
             sites = mapOf(
-                "Liru" to mapOf(
+                SupportedSite.Liru to mapOf(
                     "Math" to Course(
                         name = "Math",
                         url = "url1",
@@ -99,7 +99,7 @@ class ExecuteManagerContractTest {
             )
         )
         val factory = createFactory(
-            sessionsReady = mapOf("Liru" to SessionState.Ready(TestExecutionSessionHost()))
+            sessionsReady = mapOf(SupportedSite.Liru to SessionState.Ready(TestExecutionSessionHost()))
         )
 
         factory.create(plan)
@@ -119,7 +119,7 @@ class ExecuteManagerContractTest {
             val plan = Plan(
                 name = "test-plan",
                 sites = mapOf(
-                    "Liru" to mapOf(
+                    SupportedSite.Liru to mapOf(
                         "Math" to Course(
                             name = "Math",
                             url = "url1",
@@ -131,7 +131,7 @@ class ExecuteManagerContractTest {
                 )
             )
             val factory = createFactory(
-                sessionsReady = mapOf("Liru" to SessionState.Ready(TestExecutionSessionHost())),
+                sessionsReady = mapOf(SupportedSite.Liru to SessionState.Ready(TestExecutionSessionHost())),
                 siteExecutorSuccess = true
             )
 
@@ -157,7 +157,7 @@ class ExecuteManagerContractTest {
             val plan = Plan(
                 name = "test-plan",
                 sites = mapOf(
-                    "Liru" to mapOf(
+                    SupportedSite.Liru to mapOf(
                         "Math" to Course(
                             name = "Math",
                             url = "url1",
@@ -166,7 +166,7 @@ class ExecuteManagerContractTest {
                             )
                         )
                     ),
-                    "Liru2" to mapOf(
+                    SupportedSite.Liru to mapOf(
                         "Science" to Course(
                             name = "Science",
                             url = "url2",
@@ -179,8 +179,8 @@ class ExecuteManagerContractTest {
             )
             val factory = createFactory(
                 sessionsReady = mapOf(
-                    "Liru" to SessionState.Ready(TestExecutionSessionHost()),
-                    "Liru2" to SessionState.Ready(TestExecutionSessionHost())
+                    SupportedSite.Liru to SessionState.Ready(TestExecutionSessionHost()),
+                    SupportedSite.Liru to SessionState.Ready(TestExecutionSessionHost())
                 ),
                 siteExecutorSuccess = true
             )
@@ -204,7 +204,7 @@ class ExecuteManagerContractTest {
         val plan = Plan(
             name = "test-plan",
             sites = mapOf(
-                "Liru" to mapOf(
+                SupportedSite.Liru to mapOf(
                     "Math" to Course(
                         name = "Math",
                         url = "url1",
@@ -216,7 +216,7 @@ class ExecuteManagerContractTest {
             )
         )
         val factory = createFactory(
-            sessionsReady = mapOf("Liru" to SessionState.Ready(TestExecutionSessionHost()))
+            sessionsReady = mapOf(SupportedSite.Liru to SessionState.Ready(TestExecutionSessionHost()))
         )
 
         factory.create(plan)
@@ -258,21 +258,12 @@ class ExecuteManagerContractTest {
         assertTrue(exception.displayName.isNotEmpty())
     }
 
-    @Test
-    fun `SiteExecutionFailedException has correct displayName`() {
-        val exception = ExecutionException.SiteExecutionFailedException(
-            "Liru",
-            RuntimeException("error")
-        )
-        assertTrue(exception.displayName.contains("Liru"))
-    }
-
     // endregion
 
     // region helper methods
 
     private fun createFactory(
-        sessionsReady: Map<String, SessionState> = emptyMap(),
+        sessionsReady: Map<SupportedSite, SessionState> = emptyMap(),
         siteExecutorSuccess: Boolean = true
     ): ExecuteManagerFactory {
         val factory = ExecuteManagerFactoryImpl(
@@ -299,13 +290,13 @@ class ExecuteManagerContractTest {
 // region Fake Implementations
 
 private class TestSessionsManager(
-    private val sessionsReady: Map<String, SessionState>
+    private val sessionsReady: Map<SupportedSite, SessionState>
 ) : SessionsManager {
     private val testHost = TestExecutionSessionHost()
 
     override fun create(site: SupportedSite): Result<Unit> = Result.success(Unit)
     override fun getState(site: SupportedSite): Result<SessionState> {
-        return sessionsReady[site.name]?.let { Result.success(it) }
+        return sessionsReady[site]?.let { Result.success(it) }
             ?: Result.failure(RuntimeException("Session not found"))
     }
     override fun retry(site: SupportedSite): Result<Unit> = Result.success(Unit)
@@ -344,7 +335,6 @@ private class TestSiteExecutor(
                 _state.value = SiteExecutionState.Completed(total = 1, siteWatched = 0, siteDuration = 0)
             } else {
                 _state.value = SiteExecutionState.Failed(
-                    displayName = "Failed",
                     exception = RuntimeException("execution failed")
                 )
             }

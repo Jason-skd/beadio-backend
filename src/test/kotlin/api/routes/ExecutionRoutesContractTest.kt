@@ -209,8 +209,8 @@ class ExecutionRoutesContractTest {
 
     @Test
     fun `GET execution returns 200 with Executing state`() = testApplication {
-        val siteStates = mapOf(
-            "liru" to SiteExecutionState.Executing(
+        val siteStates: Map<SupportedSite, SiteExecutionState> = mapOf(
+            SupportedSite.Liru to SiteExecutionState.Executing(
                 currentVideoName = "video1",
                 currentVideoWatched = 30,
                 currentVideoDuration = 600,
@@ -231,7 +231,7 @@ class ExecutionRoutesContractTest {
         assertEquals(HttpStatusCode.OK, response.status)
         val body = json.decodeFromString<ExecutionGeneralResponse.Processing>(response.bodyAsText())
         assertTrue(body.message.contains("正在执行播放任务"))
-        assertTrue(body.message.contains("liru"))
+        assertTrue(body.message.contains("Liru"))
         assertTrue(body.message.contains("video1"))
 
         // Verify structured data
@@ -240,7 +240,7 @@ class ExecutionRoutesContractTest {
         assertEquals(1230, data.planProgress.watched)
         assertEquals(3000, data.planProgress.duration)
 
-        val liru = data.sites["liru"]
+        val liru = data.sites[SupportedSite.Liru]
         assertNotNull(liru)
         assertEquals(1230, liru.siteProgress.watched)
         assertEquals(3000, liru.siteProgress.duration)
@@ -333,7 +333,7 @@ class ExecutionRoutesContractTest {
     @Test
     fun `DELETE execution returns 200 even when manager not exists`() = testApplication {
         val factory = FakeExecuteManagerFactory().apply {
-            getManagerBehavior = { null }
+            getManagerBehavior = { Result.failure(ExecutionException.ManagerNotFoundException()) }
         }
         val plansManager = FakeExecutionPlansManager()
         configureTestApplication(factory, plansManager)
@@ -342,34 +342,6 @@ class ExecutionRoutesContractTest {
 
         assertEquals(HttpStatusCode.OK, response.status)
         assertTrue(factory.closed)
-    }
-
-    // endregion
-
-    // region GWT 14: Site Execution Failed
-
-    @Test
-    fun `POST execution returns 500 when site execution fails`() = testApplication {
-        val manager = FakeExecuteManager().apply {
-            startBehavior = {
-                Result.failure(ExecutionException.SiteExecutionFailedException("liru", RuntimeException("playback error")))
-            }
-        }
-        val factory = FakeExecuteManagerFactory().apply {
-            createBehavior = { Result.success(manager) }
-        }
-        val plansManager = FakeExecutionPlansManager()
-        configureTestApplication(factory, plansManager)
-
-        val response = client.post("/execution") {
-            contentType(ContentType.Application.Json)
-            setBody("""{"planName": "test-plan"}""")
-        }
-
-        assertEquals(HttpStatusCode.InternalServerError, response.status)
-        val body = json.decodeFromString<ExecutionExceptionResponse>(response.bodyAsText())
-        assertEquals(ExecutionExceptionType.SITE_EXECUTION_FAILED, body.exceptionType)
-        assertTrue(body.data?.contains("liru") == true)
     }
 
     // endregion
@@ -401,7 +373,7 @@ private class FakeExecuteManagerFactory : ExecuteManagerFactory {
     var createBehavior: (Plan) -> Result<ExecuteManager> = {
         Result.success(FakeExecuteManager())
     }
-    var getManagerBehavior: () -> ExecuteManager? = { FakeExecuteManager() }
+    var getManagerBehavior: () -> Result<ExecuteManager> = { Result.success(FakeExecuteManager()) }
     var getStateBehavior: () -> Result<ExecutionState> = {
         Result.success(ExecutionState.Idle)
     }
@@ -411,7 +383,7 @@ private class FakeExecuteManagerFactory : ExecuteManagerFactory {
 
     override fun create(plan: Plan): Result<ExecuteManager> = createBehavior(plan)
 
-    override fun getManager(): ExecuteManager? = getManagerBehavior()
+    override fun getManager(): Result<ExecuteManager> = getManagerBehavior()
 
     override fun getState(): Result<ExecutionState> = getStateBehavior()
 
@@ -449,7 +421,7 @@ private class FakeExecutionPlansManager : PlansManager {
             Plan(
                 name = planName,
                 sites = mapOf(
-                    "liru" to mapOf(
+                    SupportedSite.Liru to mapOf(
                         "course1" to Course(
                             name = "course1",
                             url = "http://example.com/course1",

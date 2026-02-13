@@ -2,6 +2,7 @@ package service.plan
 
 import domain.Course
 import domain.Plan
+import domain.SupportedSite
 import domain.Video
 import infrastructure.persistent.PlanFile
 import kotlin.io.path.*
@@ -78,7 +79,7 @@ class PlansManagerContractTest {
         val plan = Plan(
             name = "test-plan",
             sites = mapOf(
-                "Liru" to mapOf(
+                SupportedSite.Liru to mapOf(
                     "Math" to Course(
                         name = "Math",
                         url = "http://example.com/math",

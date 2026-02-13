@@ -1,14 +1,9 @@
 package service.investigation
 
-import util.logger.CustomException
 import util.state.FailedState
 import util.state.State
 
-/**
- * InvestigateManager 状态密封类
- */
 sealed class InvestigationState : State {
-    abstract override val displayName: String
 
     data object Idle : InvestigationState() {
         override val displayName = "空闲"
@@ -27,11 +22,5 @@ sealed class InvestigationState : State {
 
     data class Failed(
         override val exception: Throwable
-    ) : FailedState, InvestigationState() {
-        override val displayName: String
-            get() = when (exception) {
-                is CustomException -> exception.displayName
-                else -> exception.message ?: "未知错误"
-            }
-    }
+    ) : FailedState, InvestigationState()
 }

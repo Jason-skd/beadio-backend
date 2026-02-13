@@ -1,18 +1,17 @@
 package api.routes
 
 import api.*
-import domain.InvalidStateException
 import domain.SupportedSite
 import io.ktor.http.*
-import io.ktor.server.application.*
 import io.ktor.server.request.*
 import io.ktor.server.response.*
 import io.ktor.server.routing.*
 import mu.KLogger
 import mu.KotlinLogging
-import service.plan.*
+import service.plan.PlanCreationManagerFactory
+import service.plan.PlansManager
+import util.logger.CustomException
 import util.logger.log
-import util.sessionsCheck.SessionsNotReadyException
 
 fun Route.planRoutes(factory: PlanCreationManagerFactory) {
     val logger = KotlinLogging.logger {}
@@ -33,117 +32,69 @@ fun Route.planRoutes(factory: PlanCreationManagerFactory) {
                 sites.add(site)
             }
 
-            factory.create(sites).fold(
-                onSuccess = {
-                    call.respond(
-                        HttpStatusCode.OK,
-                        PlanGeneralResponse.from(it.state.value)
-                    )
-                },
-                onFailure = { ex ->
-                    handlePlanException(logger, call, ex)
-                }
-            )
+            val manager = factory.create(sites).getOrElse {
+                return@post handlePlanException(logger, call, it)
+            }
+            call.respond(HttpStatusCode.OK, PlanGeneralResponse.from(manager.state.value))
         }
 
         // GET /plans/new - 获取状态
         get {
-
-            factory.getState().fold(
-                onSuccess = { state ->
-                    call.respond(
-                        HttpStatusCode.OK,
-                        PlanGeneralResponse.from(state)
-                    )
-                },
-                onFailure = { ex ->
-                    handlePlanException(logger, call, ex)
-                }
-            )
+            val state = factory.getState().getOrElse {
+                return@get handlePlanException(logger, call, it)
+            }
+            call.respond(HttpStatusCode.OK, PlanGeneralResponse.from(state))
         }
 
         // POST /plans/new/courses - 收集课程
         post("/courses") {
-
-            val manager = factory.getManager()
-            if (manager == null) {
-                val ex = PlanCreationException.ManagerNotFoundException()
-                logger.log(ex)
-                call.respond(
-                    HttpStatusCode.NotFound,
-                    PlanExceptionResponse.from(ex)
-                )
-                return@post
+            val manager = factory.getManager().getOrElse {
+                return@post handlePlanException(logger, call, it)
             }
 
-            manager.fetchAllCourses().fold(
-                onSuccess = {
-                    logger.debug { "Course fetch initiated" }
-                    call.respond(
-                        HttpStatusCode.OK,
-                        PlanGeneralResponse.from(manager.state.value)
-                    )
-                },
-                onFailure = { ex ->
-                    handlePlanException(logger, call, ex)
-                }
-            )
+            manager.fetchAllCourses().getOrElse {
+                return@post handlePlanException(logger, call, it)
+            }
+            call.respond(HttpStatusCode.OK, PlanGeneralResponse.from(manager.state.value))
         }
 
         // POST /plans/new/videos - 收集视频
         post("/videos") {
             val request = call.receive<FetchVideosRequest>()
 
-            val manager = factory.getManager()
-            if (manager == null) {
-                val ex = PlanCreationException.ManagerNotFoundException()
-                logger.log(ex)
-                call.respond(
-                    HttpStatusCode.NotFound,
-                    PlanExceptionResponse.from(ex)
-                )
-                return@post
+            val manager = factory.getManager().getOrElse {
+                return@post handlePlanException(logger, call, it)
             }
 
-            manager.fetchVideos(request.selection).fold(
-                onSuccess = {
-                    call.respond(
-                        HttpStatusCode.OK,
-                        PlanGeneralResponse.from(manager.state.value)
-                    )
-                },
-                onFailure = { ex ->
-                    handlePlanException(logger, call, ex)
+            // 将 String key 转换为 SupportedSite
+            val selection = mutableMapOf<SupportedSite, List<Int>>()
+            for ((siteName, indices) in request.selection) {
+                val site = SupportedSite.fromName(siteName)
+                if (site == null) {
+                    handlePlanException(logger, call, UnsupportedSiteException.UnsupportedSiteException(siteName))
+                    return@post
                 }
-            )
+                selection[site] = indices
+            }
+
+            manager.fetchVideos(selection).getOrElse {
+                return@post handlePlanException(logger, call, it)
+            }
+            call.respond(HttpStatusCode.OK, PlanGeneralResponse.from(manager.state.value))
         }
 
         // PUT /plans/new - 保存计划
         put {
             val request = call.receive<SavePlanRequest>()
 
-            val manager = factory.getManager()
-            if (manager == null) {
-                val ex = PlanCreationException.ManagerNotFoundException()
-                logger.log(ex)
-                call.respond(
-                    HttpStatusCode.NotFound,
-                    PlanExceptionResponse.from(ex)
-                )
-                return@put
+            val manager = factory.getManager().getOrElse {
+                return@put handlePlanException(logger, call, it)
             }
 
-            manager.savePlan(request.planName).fold(
-                onSuccess = {
-                    call.respond(
-                        HttpStatusCode.OK,
-                        PlanGeneralResponse.from(manager.state.value)
-                    )
-                },
-                onFailure = { ex ->
-                    handlePlanException(logger, call, ex)
-                }
-            )
+            manager.savePlan(request.planName).getOrElse {
+                return@put handlePlanException(logger, call, it)
+            }
+            call.respond(HttpStatusCode.OK, PlanGeneralResponse.from(manager.state.value))
         }
 
         // DELETE /plans/new - 关闭
@@ -168,101 +119,23 @@ fun Route.plansRoutes(plansManager: PlansManager) {
         delete {
             val request = call.receive<DeletePlanRequest>()
 
-            plansManager.deletePlan(request.planName).fold(
-                onSuccess = {
-                    call.respond(HttpStatusCode.OK)
-                },
-                onFailure = { ex ->
-                    handlePlanException(logger, call, ex)
-                }
-            )
+            plansManager.deletePlan(request.planName).getOrElse {
+                return@delete handlePlanException(logger, call, it)
+            }
+            call.respond(HttpStatusCode.OK)
         }
     }
 }
 
-private suspend fun handlePlanException(logger: KLogger, call: ApplicationCall, ex: Throwable) {
-    when (ex) {
-        is UnsupportedSiteException.UnsupportedSiteException -> {
-            logger.log(ex)
-            call.respond(
-                HttpStatusCode.BadRequest,
-                UnsupportedSiteResponse.from(ex)
-            )
-        }
-
-        is PlanCreationException.ManagerAlreadyExistsException -> {
-            logger.log(ex)
-            call.respond(
-                HttpStatusCode.Conflict,
-                PlanExceptionResponse.from(ex)
-            )
-        }
-
-        is PlanCreationException.ManagerNotFoundException -> {
-            logger.log(ex)
-            call.respond(
-                HttpStatusCode.NotFound,
-                PlanExceptionResponse.from(ex)
-            )
-        }
-
-        is SessionsNotReadyException -> {
-            logger.log(ex)
-            call.respond(
-                HttpStatusCode.Conflict,
-                PlanExceptionResponse.from(ex)
-            )
-        }
-
-        is PlanCreationException.PlanSaveFailedException -> {
-            logger.log(ex)
-            call.respond(
-                HttpStatusCode.InternalServerError,
-                PlanExceptionResponse.from(ex)
-            )
-        }
-
-        is InvalidStateException -> {
-            logger.log(ex)
-            call.respond(
-                HttpStatusCode.Conflict,
-                PlanExceptionResponse.from(ex)
-            )
-        }
-
-        // SitePlanCreationException 穿透
-        is SitePlanCreationException.IndexOutOfBoundsException -> {
-            logger.log(ex)
-            call.respond(
-                HttpStatusCode.BadRequest,
-                PlanExceptionResponse.from(ex)
-            )
-        }
-
-        is SitePlanCreationException.CourseFetchFailedException -> {
-            logger.log(ex)
-            call.respond(
-                HttpStatusCode.InternalServerError,
-                PlanExceptionResponse.from(ex)
-            )
-        }
-
-        is SitePlanCreationException.VideoFetchFailedException -> {
-            logger.log(ex)
-            call.respond(
-                HttpStatusCode.InternalServerError,
-                PlanExceptionResponse.from(ex)
-            )
-        }
-
-        is PlanNotFoundException -> {
-            logger.log(ex)
-            call.respond(
-                HttpStatusCode.NotFound,
-                PlanExceptionResponse.from(ex)
-            )
-        }
-
-        else -> throw ex
+private suspend fun handlePlanException(logger: KLogger, call: RoutingCall, ex: Throwable) {
+    // UnsupportedSiteException 使用独立的 Response 类型
+    if (ex is UnsupportedSiteException) {
+        logger.log(ex)
+        call.respond(HttpStatusCode.BadRequest, UnsupportedSiteResponse.from(ex))
+        return
     }
+
+    val (statusCode, response) = PlanExceptionResponse.resolve(ex) ?: throw ex
+    (ex as? CustomException)?.let { logger.log(it) }
+    call.respond(statusCode, response)
 }

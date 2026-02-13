@@ -92,7 +92,7 @@ class PlanCreationManagerContractTest {
             waitForState<PlanCreationState.AwaitingCourseSelection>(manager)
             val finalState = manager.state.value
             assertIs<PlanCreationState.AwaitingCourseSelection>(finalState)
-            assertEquals(courses, finalState.courses["Liru"])
+            assertEquals(courses, finalState.courses[SupportedSite.Liru])
         }
     }
 
@@ -150,7 +150,7 @@ class PlanCreationManagerContractTest {
             manager.fetchAllCourses()
             waitForState<PlanCreationState.AwaitingCourseSelection>(manager)
 
-            val result = manager.fetchVideos(mapOf("Liru" to listOf(0)))
+            val result = manager.fetchVideos(mapOf(SupportedSite.Liru to listOf(0)))
 
             assertTrue(result.isSuccess)
 
@@ -178,7 +178,7 @@ class PlanCreationManagerContractTest {
             manager.fetchAllCourses()
             waitForState<PlanCreationState.AwaitingCourseSelection>(manager)
 
-            manager.fetchVideos(mapOf("Liru" to listOf(0)))
+            manager.fetchVideos(mapOf(SupportedSite.Liru to listOf(0)))
             waitForTerminalState(manager)
 
             assertIs<PlanCreationState.Failed>(manager.state.value)
@@ -189,7 +189,7 @@ class PlanCreationManagerContractTest {
     fun `GWT 3-3 fetchVideos returns failure when not in AwaitingCourseSelection state`() {
         val manager = createManagerFromFactory(readySites = setOf(SupportedSite.Liru))
 
-        val result = manager.fetchVideos(mapOf("Liru" to listOf(0)))
+        val result = manager.fetchVideos(mapOf(SupportedSite.Liru to listOf(0)))
 
         assertTrue(result.isFailure)
         assertIs<InvalidStateException>(result.exceptionOrNull())
@@ -207,7 +207,7 @@ class PlanCreationManagerContractTest {
             manager.fetchAllCourses()
             waitForState<PlanCreationState.AwaitingCourseSelection>(manager)
 
-            manager.fetchVideos(mapOf("Liru" to listOf(5)))
+            manager.fetchVideos(mapOf(SupportedSite.Liru to listOf(5)))
 
             waitForState<PlanCreationState.Failed>(manager)
             val failedState = manager.state.value as PlanCreationState.Failed
@@ -234,7 +234,7 @@ class PlanCreationManagerContractTest {
 
             manager.fetchAllCourses()
             waitForState<PlanCreationState.AwaitingCourseSelection>(manager)
-            manager.fetchVideos(mapOf("Liru" to listOf(0)))
+            manager.fetchVideos(mapOf(SupportedSite.Liru to listOf(0)))
             waitForState<PlanCreationState.AwaitingPlanSave>(manager)
 
             val result = manager.savePlan("MyPlan")
@@ -262,7 +262,7 @@ class PlanCreationManagerContractTest {
 
             manager.fetchAllCourses()
             waitForState<PlanCreationState.AwaitingCourseSelection>(manager)
-            manager.fetchVideos(mapOf("Liru" to listOf(0)))
+            manager.fetchVideos(mapOf(SupportedSite.Liru to listOf(0)))
             waitForState<PlanCreationState.AwaitingPlanSave>(manager)
 
             val result = manager.savePlan("MyPlan")
@@ -317,7 +317,7 @@ class PlanCreationManagerContractTest {
             waitForState<PlanCreationState.AwaitingCourseSelection>(manager)
 
             // Step 2: fetchVideos
-            manager.fetchVideos(mapOf("Liru" to listOf(0)))
+            manager.fetchVideos(mapOf(SupportedSite.Liru to listOf(0)))
             waitForState<PlanCreationState.AwaitingPlanSave>(manager)
 
             // Step 3: savePlan
@@ -376,12 +376,12 @@ class PlanCreationManagerContractTest {
     ): PlanCreationManagerFactory {
         val sessionsManager = FakeSessionsManager(readySites, authenticatingSites)
 
-        val sitePlanCreatorFactory: (String, SessionHost) -> SitePlanCreator = { siteName, sessionHost ->
+        val sitePlanCreatorFactory: (SupportedSite, SessionHost) -> SitePlanCreator = { site, sessionHost ->
             SitePlanCreatorImpl(
-                siteName = siteName,
+                site = site,
                 sessionHost = sessionHost,
-                courseFetcher = FakeCourseFetcher(coursesMap[siteName] ?: Result.success(emptyList())),
-                videoFetcher = FakeVideoFetcher(videosMap[siteName] ?: emptyMap())
+                courseFetcher = FakeCourseFetcher(coursesMap[site.name] ?: Result.success(emptyList())),
+                videoFetcher = FakeVideoFetcher(videosMap[site.name] ?: emptyMap())
             )
         }
 

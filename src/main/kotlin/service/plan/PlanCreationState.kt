@@ -1,37 +1,33 @@
 package service.plan
 
+import domain.SupportedSite
 import infrastructure.fetcher.FetchedCourse
 import util.state.FailedState
 import util.state.State
 
-/**
- * PlanCreationManager 状态密封类
- * 管理多网站计划创建的整体状态
- */
 sealed class PlanCreationState : State {
-    abstract override val displayName: String
 
     data class Idle(
-        val siteNames: List<String>
+        val sites: List<SupportedSite>
     ) : PlanCreationState() {
         override val displayName = "已初始化"
     }
 
     data class FetchingCourses(
-        val completedSites: List<String>,
+        val completedSites: List<SupportedSite>,
         val totalSites: Int
     ) : PlanCreationState() {
         override val displayName = "正在收集课程 (${completedSites.size}/$totalSites)"
     }
 
     data class AwaitingCourseSelection(
-        val courses: Map<String, List<FetchedCourse>>
+        val courses: Map<SupportedSite, List<FetchedCourse>>
     ) : PlanCreationState() {
         override val displayName = "等待课程选择"
     }
 
     data class FetchingVideos(
-        val progress: Map<String, Pair<Int, Int>>
+        val progress: Map<SupportedSite, Pair<Int, Int>>
     ) : PlanCreationState() {
         override val displayName: String
             get() {
@@ -53,12 +49,5 @@ sealed class PlanCreationState : State {
 
     data class Failed(
         override val exception: Throwable
-    ) : FailedState, PlanCreationState() {
-        override val displayName: String
-            get() = when (exception) {
-                is PlanCreationException -> exception.displayName
-                is SitePlanCreationException -> exception.displayName
-                else -> exception.message ?: "未知错误"
-            }
-    }
+    ) : FailedState, PlanCreationState()
 }

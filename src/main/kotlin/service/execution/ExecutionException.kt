@@ -38,15 +38,4 @@ sealed class ExecutionException(
         override val logLevel = LogLevel.ERROR
         override val displayName = "执行期间保存计划失败"
     }
-
-    class SiteExecutionFailedException(
-        val siteName: String,
-        cause: Throwable
-    ) : ExecutionException(
-        message = "Site execution failed: $siteName",
-        cause = cause
-    ) {
-        override val logLevel = LogLevel.WARN
-        override val displayName = "网站 $siteName 执行失败"
-    }
 }

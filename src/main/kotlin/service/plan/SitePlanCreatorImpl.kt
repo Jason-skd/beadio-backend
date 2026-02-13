@@ -1,35 +1,24 @@
 package service.plan
 
-import com.github.jasonskd.infrastructure.session.SessionRunningException
 import com.microsoft.playwright.Page
 import domain.Course
+import domain.SupportedSite
 import infrastructure.fetcher.CourseFetcher
 import infrastructure.fetcher.VideoFetcher
 import infrastructure.session.SessionHost
-import kotlinx.coroutines.*
-import mu.KLogger
-import mu.KotlinLogging
+import kotlinx.coroutines.launch
 import util.state.AbstractStateMachine
 
-/**
- * SitePlanCreator 实现
- * 负责收集单个网站的课程和视频
- *
- * 所有方法都是 fire-and-forget：
- * - 内部状态校验，不符合返回 Result.failure
- * - 实际工作在 sessionHost.dispatcher 上异步执行
- * - 结果通过 state 呈现
- */
 class SitePlanCreatorImpl(
-    override val siteName: String,
+    override val site: SupportedSite,
     private val sessionHost: SessionHost,
     private val courseFetcher: CourseFetcher,
     private val videoFetcher: VideoFetcher
-) : SitePlanCreator, AbstractStateMachine<SitePlanCreationState>(SitePlanCreationState.Idle) {
+) : SitePlanCreator, AbstractStateMachine<SitePlanCreationState>(
+    SitePlanCreationState.Idle,
+    dispatcher = sessionHost.dispatcher
+) {
 
-    override val logger: KLogger = KotlinLogging.logger {}
-
-    private val scope = CoroutineScope(sessionHost.dispatcher + SupervisorJob())
     private val pages = mutableListOf<Page>()
 
     override fun fetchCourses(): Result<Unit> {
@@ -40,8 +29,8 @@ class SitePlanCreatorImpl(
 
             val page = requestPage() ?: return@launch
 
-            val courses = getOrTransitionFailed(courseFetcher.fetch(page, siteName)) {
-                SitePlanCreationException.CourseFetchFailedException(siteName, it).toFailed()
+            val courses = getOrTransitionFailed(courseFetcher.fetch(page, site.name)) {
+                SitePlanCreationState.Failed(it)
             } ?: return@launch
 
             transitionTo(SitePlanCreationState.CoursesReady(courses))
@@ -77,7 +66,7 @@ class SitePlanCreatorImpl(
                 val page = requestPage(fetchedCourse.url) ?: return@launch
 
                 val videos = getOrTransitionFailed(videoFetcher.fetch(page, fetchedCourse.name)) {
-                    SitePlanCreationException.VideoFetchFailedException(fetchedCourse.name, it).toFailed()
+                    SitePlanCreationState.Failed(it)
                 } ?: return@launch
 
                 courses.add(
@@ -97,23 +86,15 @@ class SitePlanCreatorImpl(
         return Result.success(Unit)
     }
 
-    override suspend fun cleanup() {
-        scope.cancel()
-
-        scope.coroutineContext[Job]?.join()
-
+    override suspend fun onCleanup() {
         pages.forEach { it.close() }
     }
 
     private fun requestPage(url: String? = null): Page? {
         val page = getOrTransitionFailed(sessionHost.newPage(url)) {
-            SessionRunningException.CreatingNewPageException().toFailed()
+            SitePlanCreationState.Failed(it)
         } ?: return null
         pages.add(page)
         return page
     }
-
-    private fun SitePlanCreationException.toFailed() = SitePlanCreationState.Failed(displayName, this)
-
-    private fun SessionRunningException.toFailed() = SitePlanCreationState.Failed(displayName, this)
 }
