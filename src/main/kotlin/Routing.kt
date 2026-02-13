@@ -26,6 +26,12 @@ fun Application.configureRouting() {
         plansRoutes(plansManager)
         investigationRoutes(investigateManagerFactory, plansManager)
         executionRoutes(executeManagerFactory, plansManager)
+        breakRoutes(
+            sessionsManager,
+            planCreationManagerFactory,
+            investigateManagerFactory,
+            executeManagerFactory
+        )
         sitesRoutes()
     }
 }
