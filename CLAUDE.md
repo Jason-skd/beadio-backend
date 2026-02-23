@@ -14,7 +14,7 @@ you can read its history, however
 
 ## Build & Development Commands
 
-**Tech Stack**: Kotlin 2.3, Ktor 3.1, Playwright 1.58, Koin 4.0, kotlinx.serialization, kotlin-logging
+**Tech Stack**: Kotlin, Ktor 3.1, Playwright, Koin 4.0, kotlinx.serialization, kotlin-logging
 
 ```bash
 ./gradlew run                              # Run the server (port 8080)
@@ -24,9 +24,11 @@ you can read its history, however
 ./gradlew buildImage                       # Build Docker image
 ```
 
+**Requirements**: JVM 21+
+
 ## Architecture Layers
 
-The project follows strict layered architecture (DevDoc Section 2):
+The project follows strict layered architecture:
 
 ```
 api (Ktor routes + DTOs)
@@ -44,189 +46,72 @@ domain (Plan, Course, Video, SupportedSite, Config)
 - Service layer owns kotlin-logging + Playwright screenshots on errors
 - State machines for observable processes (login steps, video progress)
 
-## Current Implementation Status
+## Project Structure
 
-**✅ Implemented**:
-```
-src/main/kotlin/
-├── domain/
-│   ├── Plan.kt, Course.kt, Video.kt
-│   ├── SupportedSite.kt             # Sealed class; fromName() returns Result<SupportedSite>; factory methods: sessionHostFactory, authenticatorFactory, courseFetcherFactory, videoFetcherFactory, investigatorFactory
-│   └── InvalidStateException.kt     # Generic state mismatch exception
-├── infrastructure/
-│   ├── session/                     # Browser session lifecycle
-│   │   ├── SessionHost.kt           # Interface with CoroutineDispatcher
-│   │   ├── AbstractSessionHost.kt   # Template implementation
-│   │   ├── LiruSessionHost.kt       # Liru-specific (checks "我的课程")
-│   │   ├── Authenticator.kt         # Auth interface → Result<String>
-│   │   ├── LiruAuthenticator.kt     # Non-headless, 5-min timeout
-│   │   ├── BrowserConfig.kt         # headless + channel
-│   │   ├── SessionCreatingException.kt  # Sealed: auth/token errors
-│   │   └── SessionRunningException.kt   # Sealed: runtime errors
-│   ├── fetcher/                     # Course/video scraping
-│   │   ├── CourseFetcher.kt         # fun interface: fetch(Page) → Result<List<FetchedCourse>>
-│   │   ├── VideoFetcher.kt          # fun interface: fetch(Page) → Result<List<Video>>
-│   │   ├── FetchedCourse.kt         # data class: name, url
-│   │   ├── FetcherException.kt      # Sealed: CourseFetchFailed, VideoFetchFailed
-│   │   ├── LiruCourseFetcher.kt     # Scrapes "我的课程" dropdown
-│   │   └── LiruVideoFetcher.kt      # Scrapes course index sidebar for .mp4 links
-│   ├── investigator/                # Video metadata collection
-│   │   ├── VideoInvestigator.kt     # Interface: investigate video duration/progress
-│   │   ├── LiruVideoInvestigator.kt # Liru-specific implementation
-│   │   ├── VideoData.kt             # Data class for investigation results
-│   │   └── InvestigatorException.kt # Sealed: investigation errors
-│   ├── player/                      # Video playback automation
-│   │   ├── VideoPlayer.kt           # Interface: play video on page
-│   │   ├── LiruVideoPlayer.kt       # Liru-specific playback
-│   │   └── PlaybackException.kt     # Sealed: playback errors
-│   └── persistent/
-│       ├── Persistent.kt            # Generic CRUD interface
-│       ├── JsonPersistent.kt        # JSON file persistence
-│       ├── TokenFile.kt, PlanFile.kt        # Domain-specific interfaces
-│       └── JsonTokenFile.kt, JsonPlanFile.kt # JSON implementations
-├── service/
-│   ├── session/
-│   │   ├── SessionState.kt              # Sealed: Idle→CheckingToken→Ready/Failed
-│   │   ├── SessionStateMachine.kt       # Interface: state: StateFlow
-│   │   ├── SessionStateMachineImpl.kt   # Full state machine implementation
-│   │   ├── SessionsManager.kt           # Interface: create/getState/retry/getSessionHost
-│   │   ├── SessionsManagerImpl.kt       # ConcurrentHashMap-based manager
-│   │   └── SessionManagerException.kt   # Sealed hierarchy (AlreadyExists/NotFound/NotReady)
-│   ├── plan/
-│   │   ├── SitePlanCreationState.kt     # Sealed: Idle→FetchingCourses→CoursesReady→FetchingVideos→VideosReady/Failed
-│   │   ├── SitePlanCreator.kt           # Interface: fetchCourses(), fetchVideos(indices), state
-│   │   ├── SitePlanCreatorImpl.kt       # State machine implementation
-│   │   ├── SitePlanCreationException.kt # Sealed: CourseFetchFailed, VideoFetchFailed
-│   │   ├── PlanCreationState.kt         # Sealed: Idle→FetchingCourses→AwaitingCourseSelection→...
-│   │   ├── PlanCreationManager.kt       # Interface: multi-site coordinator
-│   │   ├── PlanCreationManagerImpl.kt   # Full state machine implementation
-│   │   ├── PlanCreationManagerFactory.kt     # Interface: create(siteNames) → Result<Manager>
-│   │   ├── PlanCreationManagerFactoryImpl.kt # Validates sessions, creates Manager
-│   │   ├── PlanCreationException.kt     # Sealed: IndexOutOfBounds/PlanSaveFailed/SiteFetchFailed/SessionsNotReady
-│   │   ├── PlansManager.kt             # Interface: saved plan CRUD (list/get/delete)
-│   │   ├── PlansManagerImpl.kt          # Implementation using PlanFile
-│   │   └── PlanNotFoundException.kt     # Exception for missing plans
-│   ├── investigation/
-│   │   ├── SiteInvestigationState.kt        # Sealed: Idle→Investigating→Completed/Failed
-│   │   ├── SiteInvestigator.kt              # Interface: start(), state
-│   │   ├── SiteInvestigatorImpl.kt          # Concurrent coroutine-based video investigation
-│   │   ├── SiteInvestigationException.kt    # Sealed: VideoInvestigationFailed
-│   │   ├── InvestigationState.kt            # Sealed: Idle→Investigating→Completed/Failed
-│   │   ├── InvestigateManager.kt            # Interface: start(), state
-│   │   ├── InvestigateManagerImpl.kt        # Aggregates progress, periodic save, plan updates
-│   │   ├── InvestigateManagerFactory.kt     # Interface: create(plan) → Result<Manager>
-│   │   ├── InvestigateManagerFactoryImpl.kt # Validates sessions, filters videos, creates Manager
-│   │   └── InvestigationException.kt        # Sealed: SessionsNotReady/AllCollected/AlreadyExists/NotFound/PlanSaveFailed
-│   └── execution/
-│       ├── SiteExecutionState.kt            # Sealed: Idle→Executing(progress)→Completed/Failed
-│       ├── SiteExecutor.kt                  # Interface: start(), state: StateFlow
-│       ├── SiteExecutorImpl.kt              # Plays videos sequentially on site dispatcher
-│       ├── SiteExecutionException.kt        # Sealed: per-site execution errors
-│       ├── ExecutionState.kt                # Sealed: Idle→Executing(siteStates)→Completed/Failed
-│       ├── ExecuteManager.kt                # Interface: start(), state: StateFlow
-│       ├── ExecuteManagerImpl.kt            # Aggregates site executors, tracks progress
-│       ├── ExecuteManagerFactory.kt         # Interface: create(plan) → Result<Manager>
-│       ├── ExecuteManagerFactoryImpl.kt     # Validates sessions, creates Manager
-│       └── ExecutionException.kt            # Sealed: manager-level execution errors
-├── api/
-│   ├── GeneralResponse.kt           # Base sealed interface: message + data
-│   ├── ExceptionResponse.kt         # Extends GeneralResponse with exceptionType
-│   ├── ExceptionType.kt             # Marker interface for exception types
-│   ├── Session*                      # SessionGeneralResponse, SessionExceptionResponse, SessionExceptionType
-│   ├── Plan*                         # PlanGeneralResponse, PlanExceptionResponse, PlanExceptionType, PlanRequest
-│   ├── Investigation*                # InvestigationGeneralResponse, InvestigationExceptionResponse, InvestigationExceptionType, InvestigationRequest
-│   ├── Execution*                    # ExecutionGeneralResponse, ExecutionExceptionResponse, ExecutionExceptionType, ExecutionRequest
-│   ├── UnsupportedSite*              # UnsupportedSiteException, UnsupportedSiteResponse, UnsupportedSiteExceptionType
-│   └── routes/
-│       ├── SessionRoutes.kt          # Session API endpoints (POST/GET/PUT)
-│       ├── PlanRoutes.kt             # Plan creation + plans management endpoints
-│       ├── InvestigationRoutes.kt    # Investigation API endpoints
-│       ├── ExecutionRoutes.kt        # Execution API endpoints
-│       └── SitesRoutes.kt            # Supported sites listing
-├── di/
-│   ├── SessionModule.kt             # Koin module for session components
-│   ├── PlanModule.kt                # Koin module for plan components
-│   ├── InvestigationModule.kt       # Koin module for investigation components
-│   └── ExecutionModule.kt           # Koin module for execution components
-└── util/
-    ├── logger/                      # CustomException + LogLevel + log()
-    ├── deformatDuration/            # "HH:MM:SS" → seconds parser
-    ├── sessionsCheck/               # sessionsCheck() + SessionsNotReadyException
-    └── state/
-        ├── State.kt                 # State + FailedState marker interfaces
-        └── AbstractStateMachine.kt  # Base class: transitionTo, requireState, getOrTransitionFailed
-```
+The project follows strict layered architecture with clear separation of concerns:
 
-**⏳ To Implement**:
-```
-domain/
-└── Config.kt                        # browserChannel + lastPlanName
-```
+**Domain Layer** (`domain/`): Core business models
+- `Plan`, `Course`, `Video` - 3-level nested Map structure (site → course → video)
+- `SupportedSite` - Sealed class with factory methods; add new site objects here to extend functionality
+- `InvalidStateException` - Generic state mismatch exception
+
+**Infrastructure Layer** (`infrastructure/`): External integrations
+- `session/` - Playwright browser lifecycle management with dedicated dispatchers
+- `fetcher/` - Course/video scraping from web pages
+- `investigator/` - Video metadata collection (duration/watched progress)
+- `player/` - Video playback automation
+- `persistent/` - JSON-based file storage for plans/tokens
+
+**Service Layer** (`service/`): Business logic with state machines
+- `session/` - Session creation and management state machines
+- `plan/` - Plan creation workflow (fetch courses → select → fetch videos → save)
+- `investigation/` - Background video metadata collection
+- `execution/` - Automated video playback with progress tracking
+
+**API Layer** (`api/`): Ktor routes and DTOs
+- Per-module sealed response classes (`*GeneralResponse`, `*ExceptionResponse`)
+- Routes for session, plan, investigation, execution, and shutdown management
+
+**Utilities** (`util/`): Cross-cutting concerns
+- `state/` - AbstractStateMachine with state management utilities
+- `logger/` - Self-describing exceptions with LogLevel enum
+- `sessionsCheck/` - Shared session validation logic
+- `deformatDuration/` - Duration string parser
 
 ## Testing
 
-Tests use **Fake implementations** to demonstrate interface contracts (TDD approach):
+Contract tests use **Fake implementations** to verify interface contracts. Run specific tests:
 
-```
-src/test/kotlin/
-├── domain/
-│   └── SupportedSiteTest.kt              # fromName() returns Result; serialization
-├── infrastructure/
-│   ├── session/
-│   │   ├── SessionHostContractTest.kt    # Dispatcher serialization, close idempotency
-│   │   └── AuthenticatorContractTest.kt  # Success/timeout/cancel scenarios
-│   ├── fetcher/
-│   │   ├── CourseFetcherContractTest.kt  # Fetching logic
-│   │   └── VideoFetcherContractTest.kt   # Video extraction
-│   ├── player/
-│   │   └── VideoPlayerContractTest.kt    # Video playback contract
-│   └── persistent/
-│       └── JsonPersistentConcurrencyTest.kt  # Concurrent file access
-├── service/
-│   ├── session/
-│   │   ├── SessionStateMachineContractTest.kt  # State transitions
-│   │   └── SessionsManagerContractTest.kt      # CRUD, concurrent access
-│   ├── plan/
-│   │   ├── SitePlanCreatorContractTest.kt      # Plan creation state machine
-│   │   └── PlanCreationManagerContractTest.kt  # Multi-site coordinator
-│   ├── investigation/
-│   │   ├── SiteInvestigatorContractTest.kt     # Video investigation state machine
-│   │   └── InvestigateManagerContractTest.kt   # Manager + Factory tests
-│   └── execution/
-│       ├── SiteExecutorContractTest.kt         # Per-site execution state machine
-│       └── ExecuteManagerContractTest.kt       # Manager + Factory tests
-└── api/routes/
-    ├── SessionRoutesContractTest.kt      # HTTP status codes, response DTOs
-    ├── PlanRoutesContractTest.kt         # Plan API endpoints
-    ├── InvestigationRoutesContractTest.kt # Investigation API endpoints
-    └── ExecutionRoutesContractTest.kt     # Execution API endpoints
+```bash
+./gradlew test --tests "*SessionStateMachine*"     # Session state machine
+./gradlew test --tests "*SessionsManager*"        # Session manager
+./gradlew test --tests "*PlanCreationManager*"    # Plan creation
+./gradlew test --tests "*InvestigateManager*"      # Investigation
+./gradlew test --tests "*ExecuteManager*"         # Execution
+./gradlew test --tests "*SessionRoutes*"          # Session API routes
+./gradlew test --tests "*PlanRoutes*"             # Plan API routes
 ```
 
-## API Layer Design (DevDoc Section 6)
+## API Layer Design
 
-**Per-module sealed class pattern** for DTOs:
+Per-module sealed class pattern for DTOs:
 
 ```
 GeneralResponse<T>                    # Base: message + data
-  └─ ExceptionResponse<T>             # Adds exceptionType: ExceptionType
+  └─ ExceptionResponse<T>             # Adds exceptionType
 
-Per module (Session, Plan, Investigation, Execution):
+Per module (Session, Plan, Investigation, Execution, Break):
   {Module}GeneralResponse             # Sealed: module-specific states
   {Module}ExceptionResponse           # Maps module exceptions → DTO
   {Module}ExceptionType               # Enum implements ExceptionType
-
-UnsupportedSiteException              # Shared: invalid site name validation
-UnsupportedSiteResponse               # Maps UnsupportedSiteException → DTO
 ```
 
-**Key patterns**:
+Key patterns:
 - Each module has its own `*GeneralResponse` sealed class and `*ExceptionResponse`
 - Use `from()` companion factory methods to convert domain objects → DTOs
-- `ExceptionType` marker interface allows per-module exception enums
 - All responses share consistent `message` field
-- Request DTOs (`PlanRequest`, `InvestigationRequest`, `ExecutionRequest`) for POST bodies
 
-## Exception & Logging System (DevDoc Section 8)
+## Exception & Logging System
 
 **Sealed exception hierarchies** with self-describing log levels:
 
@@ -288,24 +173,20 @@ UnsupportedSiteException.displayName → UnsupportedSiteResponse.from() → API
 - `AbstractStateMachine<S>` provides `requireState<T>()`, `getOrTransitionFailed()`, and `runOrTransitionFailed()` to eliminate repetitive boilerplate
 - State/FailedState marker interfaces in `util.state` for consistent state definitions
 
-## State Machine Infrastructure (util/state/)
+## State Machine Infrastructure
 
-**AbstractStateMachine\<S : State\>** base class provides:
-```kotlin
-protected fun transitionTo(newState: S)           // Logs transition, handles Failed states
-protected inline fun <reified T : S> requireState(): Result<T>  // Type-safe state validation
-protected fun getOrTransitionFailed(result: Result<T>, failedFactory): T?  // Handles Result failures
-protected fun runOrTransitionFailed(failedFactory, block): T?  // Handles exceptions
-protected abstract suspend fun cleanup()          // Subclass cleanup hook
-```
+`AbstractStateMachine<S : State>` in `util/state/` provides:
+- `transitionTo(newState)` - logs transition, handles Failed states
+- `requireState<T>()` - type-safe state validation returning `Result<T>`
+- `getOrTransitionFailed()` / `runOrTransitionFailed()` - eliminates repetitive error handling
 
-**Marker interfaces**:
+Marker interfaces:
 - `State` — requires `displayName: String`
 - `FailedState` — extends State, requires `exception: Throwable`
 
-**InvalidStateException** (domain layer) — generic state mismatch exception used by all state machines
+`InvalidStateException` (domain layer) — generic state mismatch exception
 
-## Domain Model Details (DevDoc Section 3)
+## Domain Model Details
 
 **Plan Structure** (3-level nested Map-based indexing):
 ```
@@ -320,7 +201,7 @@ Plan
 - `duration: Int?` - total duration in seconds (from background investigation)
 - `watched: Int?` - watched duration in seconds (from background investigation)
 
-## Concurrency Model (DevDoc Section 7)
+## Concurrency Model
 
 **CRITICAL**: Playwright is thread-unsafe. Each `SessionHost` must:
 - Own a dedicated Playwright instance
@@ -332,7 +213,7 @@ Plan
 
 `reference/` contains old code with **poor practices**. Use interfaces as reference, but implement with best practices. When DevDoc logic conflicts with reference code, follow DevDoc.
 
-## Data Persistence (DevDoc Section 9)
+## Data Persistence
 
 All persistent data stored in `/data` directory as JSON:
 - Plans: `/data/plans/{planName}.json`
@@ -363,7 +244,7 @@ All responses are JSON. Sealed class responses include a `type` discriminator fi
 11. GET /investigation                → 轮询等待 Completed
 12. POST /execution                   → 启动视频播放
 13. GET /execution                    → 轮询监控播放进度
-14. DELETE /sessions                  → 关闭所有会话
+14. POST /break                       → 关闭服务（优雅释放所有资源）
 ```
 
 ---
@@ -606,56 +487,26 @@ All responses are JSON. Sealed class responses include a `type` discriminator fi
 #### `GET /execution`
 获取播放状态。轮询此接口监控进度。
 
-**Response** `200` — ExecutionGeneralResponse:
-```
-// 处理中 — 包含详细进度
-{
-  "type": "api.ExecutionGeneralResponse.Processing",
-  "message": "正在执行播放任务: liru: 视频1 (2/5)",
-  "data": {
-    "planProgress": { "watched": 1200, "duration": 5000 },
-    "sites": {
-      "liru": {
-        "siteProgress": { "watched": 1200, "duration": 5000 },
-        "currentVideo": {
-          "name": "视频1",
-          "watched": 300,
-          "duration": 600
-        }
-      }
-    }
-  }
-}
-
-// 完成
-{ "type": "api.ExecutionGeneralResponse.Ready", "message": "播放完成" }
-
-// 失败
-{ "type": "api.ExecutionGeneralResponse.Failed", "message": "..." }
-```
-
-**data 结构说明**:
-- `planProgress` — 全局进度（watched/duration 单位为秒）
-- `sites[siteName].siteProgress` — 站点级进度
-- `sites[siteName].currentVideo` — 当前正在播放的视频（完成时为 null）
+**Response** `200` — ExecutionGeneralResponse (Processing/Ready/Failed)
 
 #### `DELETE /execution`
 关闭播放管理器。
 
 **Response** `200`
 
-**错误响应** — ExecutionExceptionResponse:
+---
 
-| HTTP 状态码 | exceptionType | 含义 |
-|---|---|---|
-| 409 | `ALL_VIDEOS_FINISHED` | 所有视频已播放完毕 |
-| 409 | `MANAGER_ALREADY_EXISTS` | 播放管理器已存在 |
-| 404 | `MANAGER_NOT_FOUND` | 播放管理器不存在 |
-| 500 | `PLAN_SAVE_FAILED` | 计划保存失败 |
-| 500 | `SITE_EXECUTION_FAILED` | 站点播放失败（data 含站点名） |
-| 409 | `INVALID_STATE` | 状态不匹配 |
-| 409 | `SESSIONS_NOT_READY` | 会话未就绪 |
-| 404 | `PLAN_NOT_FOUND` | 计划不存在 |
+### 7. Shutdown API
+
+优雅关闭服务，释放所有资源。
+
+#### `POST /break`
+关闭所有会话、Manager 工厂，并退出进程。
+
+**Response** `200` — BreakGeneralResponse:
+```json
+{ "type": "api.BreakGeneralResponse.Success", "message": "服务已关闭" }
+```
 
 ---
 

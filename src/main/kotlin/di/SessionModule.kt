@@ -6,21 +6,20 @@ import infrastructure.persistent.TokenFile
 import infrastructure.session.BrowserConfig
 import org.koin.core.parameter.parametersOf
 import org.koin.dsl.module
+import service.config.ConfigService
 import service.session.SessionStateMachine
 import service.session.SessionStateMachineImpl
 import service.session.SessionsManager
 import service.session.SessionsManagerImpl
 
 val sessionModule = module {
-    single { BrowserConfig(headless = true, channel = "chrome") }
-
     factory<TokenFile> { (site: SupportedSite) ->
         JsonTokenFile(site.name)
     }
 
     factory<SessionStateMachine> { (site: SupportedSite) ->
-        val browserConfig: BrowserConfig = get()
-
+        val config = get<ConfigService>().getConfig()
+        val browserConfig = BrowserConfig(headless = true, channel = config.browserChannel)
         SessionStateMachineImpl(
             tokenFile = get { parametersOf(site) },
             authenticator = site.authenticatorFactory(browserConfig.channel),

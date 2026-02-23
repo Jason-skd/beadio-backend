@@ -8,6 +8,7 @@ import service.investigation.InvestigateManagerFactory
 import service.plan.PlanCreationManagerFactory
 import service.plan.PlansManager
 import service.session.SessionsManager
+import service.config.ConfigService
 
 fun Application.configureRouting() {
     val sessionsManager by inject<SessionsManager>()
@@ -15,6 +16,7 @@ fun Application.configureRouting() {
     val plansManager by inject<PlansManager>()
     val investigateManagerFactory by inject<InvestigateManagerFactory>()
     val executeManagerFactory by inject<ExecuteManagerFactory>()
+    val configService by inject<ConfigService>()
 
     routing {
         get("/") {
@@ -33,5 +35,6 @@ fun Application.configureRouting() {
             executeManagerFactory
         )
         sitesRoutes()
+        configRoutes(configService)
     }
 }
