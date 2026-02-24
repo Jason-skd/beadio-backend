@@ -52,7 +52,8 @@ The project follows strict layered architecture with clear separation of concern
 
 **Domain Layer** (`domain/`): Core business models
 - `Plan`, `Course`, `Video` - 3-level nested Map structure (site → course → video)
-- `SupportedSite` - Sealed class with factory methods; add new site objects here to extend functionality
+- `SupportedSite` - Sealed class with factory methods for all infrastructure components (sessionHost, authenticator, courseFetcher, videoFetcher, investigator, videoPlayer); serialized as site name string. Add new `data object` entries here to support new sites.
+- `Config` - `browserChannel: String, lastPlanName: String?`; stored at `/data/config.json`
 - `InvalidStateException` - Generic state mismatch exception
 
 **Infrastructure Layer** (`infrastructure/`): External integrations
@@ -60,20 +61,22 @@ The project follows strict layered architecture with clear separation of concern
 - `fetcher/` - Course/video scraping from web pages
 - `investigator/` - Video metadata collection (duration/watched progress)
 - `player/` - Video playback automation
-- `persistent/` - JSON-based file storage for plans/tokens
+- `persistent/` - JSON-based file storage for plans/tokens/config
+- `browser/` - Platform-aware browser channel detection (Mac/Windows)
 
 **Service Layer** (`service/`): Business logic with state machines
 - `session/` - Session creation and management state machines
 - `plan/` - Plan creation workflow (fetch courses → select → fetch videos → save)
 - `investigation/` - Background video metadata collection
 - `execution/` - Automated video playback with progress tracking
+- `config/` - Browser channel configuration management
 
 **API Layer** (`api/`): Ktor routes and DTOs
 - Per-module sealed response classes (`*GeneralResponse`, `*ExceptionResponse`)
 - Routes for session, plan, investigation, execution, and shutdown management
 
 **Utilities** (`util/`): Cross-cutting concerns
-- `state/` - AbstractStateMachine with state management utilities
+- `state/` - AbstractStateMachine, AbstractManagerFactory (manager lifecycle base class), LoggingStateMachine
 - `logger/` - Self-describing exceptions with LogLevel enum
 - `sessionsCheck/` - Shared session validation logic
 - `deformatDuration/` - Duration string parser
@@ -134,21 +137,25 @@ CustomException (abstract)                # message + logLevel + displayName
   │   ├─ SessionNotFoundException            (DEBUG)
   │   └─ SessionNotReadyException            (DEBUG)
   ├─ SitePlanCreationException (sealed)   # Service: single-site plan creation errors
-  │   ├─ CourseFetchFailed                   (WARN)
-  │   └─ VideoFetchFailed                    (WARN)
+  │   └─ IndexOutOfBoundsException           (DEBUG)
   ├─ PlanCreationException (sealed)       # Service: multi-site plan creation errors
   │   ├─ PlanSaveFailedException             (WARN)
   │   ├─ ManagerAlreadyExistsException       (DEBUG)
   │   └─ ManagerNotFoundException            (DEBUG)
-  ├─ SiteInvestigationException (sealed) # Service: single-site investigation errors
-  │   └─ VideoInvestigationFailedException   (WARN)
   ├─ InvestigationException (sealed)     # Service: investigation manager errors
   │   ├─ AllVideosCollectedException         (DEBUG)
   │   ├─ ManagerAlreadyExistsException       (DEBUG)
   │   ├─ ManagerNotFoundException            (DEBUG)
   │   └─ PlanSaveFailedException             (ERROR)
-  ├─ SiteExecutionException (sealed)     # Service: single-site execution errors
   ├─ ExecutionException (sealed)         # Service: execution manager errors
+  │   ├─ AllVideosFinishedException          (DEBUG)
+  │   ├─ ManagerAlreadyExistsException       (DEBUG)
+  │   ├─ ManagerNotFoundException            (DEBUG)
+  │   └─ PlanSaveFailedException             (ERROR)
+  ├─ ConfigException (sealed)            # Service: config errors
+  │   ├─ InvalidBrowserChannelException      (WARN)
+  │   └─ ConfigSaveFailedException           (WARN)
+  ├─ PlanNotFoundException               # Service: plan file not found (DEBUG)
   ├─ SessionsNotReadyException            # Util: shared sessions validation (DEBUG)
   ├─ InvalidStateException                # Domain: generic state mismatch
   └─ UnsupportedSiteException             # API: route parameter validation (DEBUG)
@@ -180,6 +187,10 @@ UnsupportedSiteException.displayName → UnsupportedSiteResponse.from() → API
 - `requireState<T>()` - type-safe state validation returning `Result<T>`
 - `getOrTransitionFailed()` / `runOrTransitionFailed()` - eliminates repetitive error handling
 
+`AbstractManagerFactory<M, S>` in `util/state/` provides shared `getManager()`, `getState()`, and `close()` for all manager factory implementations.
+
+`LoggingStateMachine` wraps state transitions with structured logging.
+
 Marker interfaces:
 - `State` — requires `displayName: String`
 - `FailedState` — extends State, requires `exception: Throwable`
@@ -187,6 +198,10 @@ Marker interfaces:
 `InvalidStateException` (domain layer) — generic state mismatch exception
 
 ## Domain Model Details
+
+**Config Fields**:
+- `browserChannel: String` - installed browser channel to use (e.g., `"chrome"`, `"msedge"`)
+- `lastPlanName: String?` - most recently used plan name
 
 **Plan Structure** (3-level nested Map-based indexing):
 ```
@@ -231,6 +246,8 @@ All responses are JSON. Sealed class responses include a `type` discriminator fi
 ### Typical Workflow
 
 ```
+0. GET /config/browsers               → 获取已安装的浏览器渠道列表
+0. PUT /config                        → 设置要使用的浏览器渠道
 1. GET /sites                         → 获取支持的站点列表
 2. POST /sessions/{siteName}          → 为每个站点创建会话
 3. GET /sessions/{siteName}           → 轮询等待 Ready（会弹出浏览器让用户登录）
@@ -246,6 +263,43 @@ All responses are JSON. Sealed class responses include a `type` discriminator fi
 13. GET /execution                    → 轮询监控播放进度
 14. POST /break                       → 关闭服务（优雅释放所有资源）
 ```
+
+---
+
+### 0. Config API
+
+#### `GET /config/browsers`
+返回当前平台已安装的浏览器渠道列表（用于填写 `browserChannel`）。
+
+**Response** `200`:
+```json
+["chrome", "msedge"]
+```
+
+#### `GET /config`
+返回当前配置。
+
+**Response** `200` — Config:
+```json
+{ "browserChannel": "chrome", "lastPlanName": "my-plan" }
+```
+
+#### `PUT /config`
+更新配置。`lastPlanName` 可省略（默认 null）。
+
+**Request Body** — Config:
+```json
+{ "browserChannel": "chrome" }
+```
+
+**Response** `200` — 更新后的 Config
+
+**错误响应** — ConfigExceptionResponse:
+
+| HTTP 状态码 | exceptionType | 含义 |
+|---|---|---|
+| 400 | `INVALID_BROWSER_CHANNEL` | 指定渠道未安装 |
+| 500 | `CONFIG_SAVE_FAILED` | 保存配置失败 |
 
 ---
 
