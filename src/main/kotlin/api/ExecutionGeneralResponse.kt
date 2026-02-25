@@ -1,6 +1,7 @@
 package api
 
 import domain.SupportedSite
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import service.execution.ExecutionState
 import service.execution.SiteExecutionState
@@ -32,15 +33,15 @@ data class ProgressPair(
 
 @Serializable
 sealed class ExecutionGeneralResponse : GeneralResponse<ExecutionProgressData> {
-    @Serializable
+    @Serializable @SerialName("Processing")
     data class Processing(override val message: String, override val data: ExecutionProgressData? = null) :
         ExecutionGeneralResponse()
 
-    @Serializable
+    @Serializable @SerialName("Ready")
     data class Ready(override val message: String, override val data: ExecutionProgressData? = null) :
         ExecutionGeneralResponse()
 
-    @Serializable
+    @Serializable @SerialName("Failed")
     data class Failed(override val message: String, override val data: ExecutionProgressData? = null) :
         ExecutionGeneralResponse()
 

@@ -1,22 +1,23 @@
 package api
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import service.investigation.InvestigationState
 
 @Serializable
 sealed class InvestigationGeneralResponse : GeneralResponse<JsonElement> {
-    @Serializable
+    @Serializable @SerialName("Processing")
     data class Processing(override val message: String) : InvestigationGeneralResponse() {
         override val data: JsonElement? = null
     }
 
-    @Serializable
+    @Serializable @SerialName("Ready")
     data class Ready(override val message: String) : InvestigationGeneralResponse() {
         override val data: JsonElement? = null
     }
 
-    @Serializable
+    @Serializable @SerialName("Failed")
     data class Failed(override val message: String, override val data: JsonElement? = null) :
         InvestigationGeneralResponse() {
     }

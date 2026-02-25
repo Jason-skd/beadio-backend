@@ -1,5 +1,6 @@
 package api
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -11,18 +12,18 @@ private val json = Json
 @Serializable
 sealed class PlanGeneralResponse : GeneralResponse<JsonElement?> {
 
-    @Serializable
+    @Serializable @SerialName("Ready")
     data class Ready(
         override val message: String,
         override val data: JsonElement?
     ) : PlanGeneralResponse()
 
-    @Serializable
+    @Serializable @SerialName("Processing")
     data class Processing(override val message: String) : PlanGeneralResponse() {
         override val data: JsonElement? = null
     }
 
-    @Serializable
+    @Serializable @SerialName("Failed")
     data class Failed(override val message: String) : PlanGeneralResponse() {
         override val data: JsonElement? = null
     }
