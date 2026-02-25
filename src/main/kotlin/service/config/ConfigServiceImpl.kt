@@ -10,9 +10,9 @@ class ConfigServiceImpl(
 ) : ConfigService {
     override fun getAvailableBrowserChannels() = browserDetector.detectAvailableChannels()
 
-    override fun getConfig(): Config {
-        if (!configFile.hasEntity()) return buildDefault()
-        return configFile.read().getOrElse { buildDefault() }
+    override fun getConfig(): Result<Config> {
+        if (!configFile.hasEntity()) return Result.failure(ConfigException.ConfigNotFoundException())
+        return configFile.read()
     }
 
     override fun updateConfig(config: Config): Result<Unit> {
@@ -24,5 +24,5 @@ class ConfigServiceImpl(
             .recoverCatching { throw ConfigException.ConfigSaveFailedException(it) }
     }
 
-    private fun buildDefault() = Config(browserChannel = getAvailableBrowserChannels().firstOrNull() ?: "chrome")
+    override fun configExists(): Boolean = configFile.hasEntity()
 }

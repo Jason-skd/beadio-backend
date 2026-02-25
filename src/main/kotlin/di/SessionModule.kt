@@ -18,7 +18,7 @@ val sessionModule = module {
     }
 
     factory<SessionStateMachine> { (site: SupportedSite) ->
-        val config = get<ConfigService>().getConfig()
+        val config = get<ConfigService>().getConfig().getOrThrow()
         val browserConfig = BrowserConfig(headless = true, channel = config.browserChannel)
         SessionStateMachineImpl(
             tokenFile = get { parametersOf(site) },

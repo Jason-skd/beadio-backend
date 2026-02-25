@@ -17,4 +17,9 @@ sealed class ConfigException(message: String, cause: Throwable? = null) : Custom
         override val logLevel = LogLevel.WARN
         override val displayName = "保存配置失败"
     }
+
+    class ConfigNotFoundException : ConfigException(message = "Config not found") {
+        override val logLevel = LogLevel.DEBUG
+        override val displayName = "配置不存在"
+    }
 }

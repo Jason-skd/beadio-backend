@@ -16,13 +16,19 @@ fun Route.configRoutes(configService: ConfigService) {
         get("/browsers") {
             call.respond(HttpStatusCode.OK, configService.getAvailableBrowserChannels())
         }
+        get("/exists") {
+            call.respond(HttpStatusCode.OK, configService.configExists())
+        }
         get {
-            call.respond(HttpStatusCode.OK, configService.getConfig())
+            configService.getConfig().fold(
+                onSuccess = { call.respond(HttpStatusCode.OK, it) },
+                onFailure = { handleException(logger, call, it, ConfigExceptionResponse::resolve) }
+            )
         }
         put {
             val newConfig = call.receive<Config>()
             configService.updateConfig(newConfig).fold(
-                onSuccess = { call.respond(HttpStatusCode.OK, configService.getConfig()) },
+                onSuccess = { call.respond(HttpStatusCode.OK, newConfig) },
                 onFailure = { handleException(logger, call, it, ConfigExceptionResponse::resolve) }
             )
         }
