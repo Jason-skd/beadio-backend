@@ -27,7 +27,9 @@ class SessionStateMachineContractTest {
 
     @AfterTest
     fun tearDown() {
-        stateMachine.close()
+        runBlocking {
+            stateMachine.close()
+        }
     }
 
     // region initial state
@@ -116,9 +118,11 @@ class SessionStateMachineContractTest {
 
     @Test
     fun `close releases resources`() {
-        stateMachine.close()
+        runBlocking {
+            stateMachine.close()
 
-        assertTrue(stateMachine.closed)
+            assertTrue(stateMachine.closed)
+        }
     }
 
     // endregion
@@ -181,7 +185,7 @@ private class FakeSessionStateMachine(
         return Result.success(Unit)
     }
 
-    override fun close() {
+    override suspend fun close() {
         closed = true
     }
 }

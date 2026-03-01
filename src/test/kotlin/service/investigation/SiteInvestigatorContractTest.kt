@@ -24,8 +24,10 @@ class SiteInvestigatorContractTest {
 
     @AfterTest
     fun cleanup() {
-        createdInvestigators.forEach { it.close() }
-        createdInvestigators.clear()
+        runBlocking {
+            createdInvestigators.forEach { it.close() }
+            createdInvestigators.clear()
+        }
     }
 
     // region GWT-SI1: 初始状态
@@ -196,10 +198,12 @@ class SiteInvestigatorContractTest {
 
     @Test
     fun `GWT-SI6 close does not throw`() {
-        val investigator = createInvestigator()
+        runBlocking {
+            val investigator = createInvestigator()
 
-        investigator.close()
-        createdInvestigators.remove(investigator)
+            investigator.close()
+            createdInvestigators.remove(investigator)
+        }
     }
 
     // endregion

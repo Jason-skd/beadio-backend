@@ -1,5 +1,6 @@
 package api.routes
 
+import api.ConfigExceptionResponse
 import api.SessionExceptionResponse
 import api.SessionGeneralResponse
 import api.UnsupportedSiteException
@@ -65,9 +66,19 @@ private suspend fun handleSessionException(logger: KLogger, call: RoutingCall, e
         return
     }
 
-    val (statusCode, response) = SessionExceptionResponse.resolve(ex) ?: throw ex
-    (ex as? CustomException)?.let { logger.log(it) }
-    call.respond(statusCode, response)
+    SessionExceptionResponse.resolve(ex)?.let { (statusCode, response) ->
+        (ex as? CustomException)?.let { logger.log(it) }
+        call.respond(statusCode, response)
+        return
+    }
+
+    ConfigExceptionResponse.resolve(ex)?.let { (statusCode, response) ->
+        (ex as? CustomException)?.let { logger.log(it) }
+        call.respond(statusCode, response)
+        return
+    }
+
+    throw ex
 }
 
 private suspend inline fun RoutingContext.requireSupportedSite(

@@ -1,4 +1,6 @@
 <configuration>
+    <property name="BASE_DIR" value="${beadio.data.dir:-.}" />
+
     <appender name="STDOUT" class="ch.qos.logback.core.ConsoleAppender">
         <encoder>
             <pattern>%d{YYYY-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n</pattern>
@@ -6,9 +8,9 @@
     </appender>
 
     <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
-        <file>data/logs/beadio.log</file>
+        <file>${BASE_DIR}/data/logs/beadio.log</file>
         <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
-            <fileNamePattern>data/logs/beadio.%d{yyyy-MM-dd}.log</fileNamePattern>
+            <fileNamePattern>${BASE_DIR}/data/logs/beadio.%d{yyyy-MM-dd}.log</fileNamePattern>
             <maxHistory>7</maxHistory>
         </rollingPolicy>
         <encoder>

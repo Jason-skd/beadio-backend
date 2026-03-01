@@ -6,10 +6,12 @@ import java.nio.file.Path
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.io.path.*
 
-open class JsonPersistent<T>(private val serializer: KSerializer<T>, private val path: Path) : Persistent<T> {
+open class JsonPersistent<T>(private val serializer: KSerializer<T>, path: Path) : Persistent<T> {
     private val json = Json { prettyPrint = true }
 
     companion object {
+        private val baseDir: Path? = System.getProperty("beadio.data.dir")?.let { Path(it) }
+
         // 文件路径级别的锁，确保不同实例访问同一文件时互斥
         private val fileLocks = ConcurrentHashMap<Path, Any>()
 
@@ -18,6 +20,8 @@ open class JsonPersistent<T>(private val serializer: KSerializer<T>, private val
             return fileLocks.getOrPut(path.normalize()) { Any() }
         }
     }
+
+    private val path: Path = baseDir?.resolve(path) ?: path
 
     override fun read(): Result<T> = runCatching {
         synchronized(getLock(path)) {

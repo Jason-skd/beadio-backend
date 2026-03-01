@@ -67,7 +67,7 @@ class InvestigateManagerImpl(
         investigator.state.first { state -> handleSiteState(state) }
     }
 
-    private fun handleSiteState(state: SiteInvestigationState): Boolean {
+    private suspend fun handleSiteState(state: SiteInvestigationState): Boolean {
         return when (state) {
             is SiteInvestigationState.Investigating -> {
                 updateAggregatedProgress()
@@ -80,7 +80,9 @@ class InvestigateManagerImpl(
             }
 
             is SiteInvestigationState.Failed -> {
-                siteInvestigators.values.forEach { it.close() }
+                for (investigator in siteInvestigators.values) {
+                    investigator.close()
+                }
                 savePlan()
                 transitionTo(InvestigationState.Failed(state.exception))
                 true
@@ -92,7 +94,9 @@ class InvestigateManagerImpl(
 
     override suspend fun onCleanup() {
         savePlan()
-        siteInvestigators.values.forEach { it.close() }
+        for (investigator in siteInvestigators.values) {
+            investigator.close()
+        }
     }
 
     private fun updateAggregatedProgress() {

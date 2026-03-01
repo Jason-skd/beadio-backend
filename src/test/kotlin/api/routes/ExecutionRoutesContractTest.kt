@@ -387,7 +387,7 @@ private class FakeExecuteManagerFactory : ExecuteManagerFactory {
 
     override fun getState(): Result<ExecutionState> = getStateBehavior()
 
-    override fun close() {
+    override suspend fun close() {
         closed = true
     }
 }
@@ -408,7 +408,7 @@ private class FakeExecuteManager : ExecuteManager {
 
     override fun start(): Result<Unit> = startBehavior()
 
-    override fun close() {}
+    override suspend fun close() {}
 }
 
 /**

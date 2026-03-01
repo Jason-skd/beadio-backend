@@ -4,7 +4,7 @@ plugins {
     application
 }
 
-group = "com.github.jasonskd.beadio_backend"
+group = "beadio"
 version = "0.0.1"
 
 application {
@@ -26,6 +26,7 @@ dependencies {
     // Ktor Server
     implementation(libs.bundles.ktor.server)
     implementation(libs.bundles.ktor.serialization)
+    implementation(libs.ktor.server.status.pages)
 
     // Coroutines
     implementation(libs.coroutines.core)

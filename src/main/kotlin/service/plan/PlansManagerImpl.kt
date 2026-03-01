@@ -10,8 +10,12 @@ import kotlin.io.path.nameWithoutExtension
 
 class PlansManagerImpl(
     private val planFileFactory: (String) -> PlanFile,
-    private val plansDirectory: Path = Path("data/plans")
+    plansDirectory: Path = Path("data/plans")
 ) : PlansManager {
+    private val plansDirectory: Path = run {
+        val baseDir = System.getProperty("beadio.data.dir")?.let { Path(it) }
+        baseDir?.resolve(plansDirectory) ?: plansDirectory
+    }
 
     private val planFiles = mutableMapOf<String, PlanFile>()
 

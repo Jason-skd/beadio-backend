@@ -6,7 +6,7 @@ import com.microsoft.playwright.options.AriaRole
 
 class LiruAuthenticator(private val channel: String) : Authenticator {
 
-    private val playwright = Playwright.create()
+    private var playwright: Playwright? = null
     private var browser: Browser? = null
 
     private companion object {
@@ -16,7 +16,8 @@ class LiruAuthenticator(private val channel: String) : Authenticator {
 
     override fun authenticate(): Result<String> {
         return try {
-            browser = playwright.chromium().launch(
+            val pw = Playwright.create().also { playwright = it }
+            browser = pw.chromium().launch(
                 BrowserType.LaunchOptions().apply {
                     this.channel = this@LiruAuthenticator.channel
                     headless = false
@@ -47,6 +48,6 @@ class LiruAuthenticator(private val channel: String) : Authenticator {
 
     override fun close() {
         runCatching { browser?.close() }
-        runCatching { playwright.close() }
+        runCatching { playwright?.close() }
     }
 }

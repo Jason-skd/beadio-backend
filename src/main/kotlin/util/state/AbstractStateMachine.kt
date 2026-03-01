@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.asStateFlow
 abstract class AbstractStateMachine<S : State>(
     initialState: S,
     dispatcher: CoroutineDispatcher = Dispatchers.Default
-) : AutoCloseable {
+) : Closeable {
 
     private val _state = MutableStateFlow(initialState)
     val state: StateFlow<S> = _state.asStateFlow()
@@ -62,15 +62,13 @@ abstract class AbstractStateMachine<S : State>(
 
     protected open fun onCleanupError(e: Exception) {}
 
-    override fun close() {
-        CoroutineScope(Dispatchers.Default).launch {
-            try {
-                scope.cancel()
-                scope.coroutineContext[Job]!!.join()
-                onCleanup()
-            } catch (e: Exception) {
-                onCleanupError(e)
-            }
+    override suspend fun close() {
+        try {
+            scope.cancel()
+            scope.coroutineContext[Job]!!.join()
+            onCleanup()
+        } catch (e: Exception) {
+            onCleanupError(e)
         }
     }
 }

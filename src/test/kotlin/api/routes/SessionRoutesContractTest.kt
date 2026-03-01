@@ -1,5 +1,7 @@
 package api.routes
 
+import api.ConfigExceptionResponse
+import api.ConfigExceptionType
 import api.SessionExceptionResponse
 import api.SessionExceptionType
 import api.SessionGeneralResponse
@@ -15,7 +17,9 @@ import io.ktor.server.plugins.contentnegotiation.*
 import io.ktor.server.testing.*
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import service.config.ConfigException
 import service.session.SessionManagerException
 import service.session.SessionState
 import service.session.SessionsManager
@@ -189,7 +193,39 @@ class SessionRoutesContractTest {
 
     // endregion
 
-    // region GWT 8: 关闭全部 Session
+    // region GWT 8: config not found
+
+    @Test
+    fun `POST sessions_siteName returns 404 when config not found`() = testApplication {
+        val manager = FakeSessionsManager().apply {
+            createBehavior = { Result.failure(ConfigException.ConfigNotFoundException()) }
+        }
+        configureTestApplication(manager)
+
+        val response = client.post("/sessions/Liru")
+
+        assertEquals(HttpStatusCode.NotFound, response.status)
+        val body = json.decodeFromString<ConfigExceptionResponse>(response.bodyAsText())
+        assertEquals(ConfigExceptionType.CONFIG_NOT_FOUND, body.exceptionType)
+    }
+
+    @Test
+    fun `POST sessions_siteName_retry returns 404 when config not found`() = testApplication {
+        val manager = FakeSessionsManager().apply {
+            retryBehavior = { Result.failure(ConfigException.ConfigNotFoundException()) }
+        }
+        configureTestApplication(manager)
+
+        val response = client.post("/sessions/Liru/retry")
+
+        assertEquals(HttpStatusCode.NotFound, response.status)
+        val body = json.decodeFromString<ConfigExceptionResponse>(response.bodyAsText())
+        assertEquals(ConfigExceptionType.CONFIG_NOT_FOUND, body.exceptionType)
+    }
+
+    // endregion
+
+    // region GWT 9: 关闭全部 Session
 
     @Test
     fun `DELETE sessions returns 200`() = testApplication {
@@ -199,7 +235,9 @@ class SessionRoutesContractTest {
         val response = client.delete("/sessions")
 
         assertEquals(HttpStatusCode.OK, response.status)
-        assertTrue(manager.closed)
+        runBlocking {
+            assertTrue(manager.closed)
+        }
     }
 
     // endregion
@@ -291,15 +329,15 @@ private class FakeSessionsManager : SessionsManager {
     var closed = false
         private set
 
-    override fun create(site: SupportedSite): Result<Unit> = createBehavior(site)
+    override suspend fun create(site: SupportedSite): Result<Unit> = createBehavior(site)
 
     override fun getState(site: SupportedSite): Result<SessionState> = getStateBehavior(site)
 
-    override fun retry(site: SupportedSite): Result<Unit> = retryBehavior(site)
+    override suspend fun retry(site: SupportedSite): Result<Unit> = retryBehavior(site)
 
     override fun getSessionHost(site: SupportedSite): Result<SessionHost> = getSessionHostBehavior(site)
 
-    override fun close() {
+    override suspend fun close() {
         closed = true
     }
 }

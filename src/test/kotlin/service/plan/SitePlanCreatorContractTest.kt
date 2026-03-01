@@ -26,8 +26,10 @@ class SitePlanCreatorContractTest {
 
     @AfterTest
     fun cleanup() {
-        createdCreators.forEach { it.close() }
-        createdCreators.clear()
+        runBlocking {
+            createdCreators.forEach { it.close() }
+            createdCreators.clear()
+        }
     }
 
     // region initial state
@@ -358,9 +360,11 @@ class SitePlanCreatorContractTest {
 
     @Test
     fun `close does not throw`() {
-        val creator = createCreator()
+        runBlocking {
+            val creator = createCreator()
 
-        creator.close()
+            creator.close()
+        }
     }
 
     // endregion

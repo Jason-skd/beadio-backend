@@ -43,7 +43,9 @@ class PlanCreationManagerImpl(
                     }
 
                     if (terminalState is SitePlanCreationState.Failed) {
-                        creators.values.forEach { it.close() }
+                        for (creator in creators.values) {
+                            creator.close()
+                        }
                         transitionTo(PlanCreationState.Failed(terminalState.exception))
                         return@launch
                     }
@@ -77,10 +79,14 @@ class PlanCreationManagerImpl(
                 // 启动所有网站的视频收集
                 for ((site, indices) in selection) {
                     val creator = creators[site]!!
-                    getOrTransitionFailed(creator.fetchVideos(indices)) {
-                        creators.values.forEach { it.close() }
-                        PlanCreationState.Failed(it)
-                    } ?: return@launch
+                    val result = creator.fetchVideos(indices)
+                    if (result.isFailure) {
+                        for (creator in creators.values) {
+                            creator.close()
+                        }
+                        transitionTo(PlanCreationState.Failed(result.exceptionOrNull()!!))
+                        return@launch
+                    }
                 }
 
                 // 等待所有网站完成
@@ -92,7 +98,9 @@ class PlanCreationManagerImpl(
                     }
 
                     if (terminalState is SitePlanCreationState.Failed) {
-                        creators.values.forEach { it.close() }
+                        for (creator in creators.values) {
+                            creator.close()
+                        }
                         transitionTo(PlanCreationState.Failed(terminalState.exception))
                         return@launch
                     }
@@ -138,6 +146,8 @@ class PlanCreationManagerImpl(
     }
 
     override suspend fun onCleanup() {
-        creators.values.forEach { it.close() }
+        for (creator in creators.values) {
+            creator.close()
+        }
     }
 }

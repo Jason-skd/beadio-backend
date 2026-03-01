@@ -35,20 +35,24 @@ class SessionsManagerContractTest {
 
     @AfterTest
     fun tearDown() {
-        manager.close()
+        runBlocking {
+            manager.close()
+        }
     }
 
     // region GWT 1.1 - 成功创建新 machine
 
     @Test
     fun `create succeeds when site does not exist`() {
-        val site = SupportedSite.Liru
+        runBlocking {
+            val site = SupportedSite.Liru
 
-        val result = manager.create(site)
+            val result = manager.create(site)
 
-        assertTrue(result.isSuccess)
-        assertTrue(manager.contains(site))
-        assertTrue(createdMachines[site]!!.started)
+            assertTrue(result.isSuccess)
+            assertTrue(manager.contains(site))
+            assertTrue(createdMachines[site]!!.started)
+        }
     }
 
     // endregion
@@ -57,13 +61,15 @@ class SessionsManagerContractTest {
 
     @Test
     fun `create fails when site already exists`() {
-        val site = SupportedSite.Liru
-        manager.create(site)
+        runBlocking {
+            val site = SupportedSite.Liru
+            manager.create(site)
 
-        val result = manager.create(site)
+            val result = manager.create(site)
 
-        assertTrue(result.isFailure)
-        assertIs<SessionManagerException.SessionAlreadyExistsException>(result.exceptionOrNull())
+            assertTrue(result.isFailure)
+            assertIs<SessionManagerException.SessionAlreadyExistsException>(result.exceptionOrNull())
+        }
     }
 
     // endregion
@@ -72,15 +78,17 @@ class SessionsManagerContractTest {
 
     @Test
     fun `getState returns state when site exists`() {
-        val site = SupportedSite.Liru
-        manager.create(site)
-        val machine = createdMachines[site]!!
-        machine.setState(SessionState.Authenticating)
+        runBlocking {
+            val site = SupportedSite.Liru
+            manager.create(site)
+            val machine = createdMachines[site]!!
+            machine.setState(SessionState.Authenticating)
 
-        val result = manager.getState(site)
+            val result = manager.getState(site)
 
-        assertTrue(result.isSuccess)
-        assertEquals(SessionState.Authenticating, result.getOrNull())
+            assertTrue(result.isSuccess)
+            assertEquals(SessionState.Authenticating, result.getOrNull())
+        }
     }
 
     // endregion
@@ -103,17 +111,19 @@ class SessionsManagerContractTest {
 
     @Test
     fun `retry closes old machine and creates new one`() {
-        val site = SupportedSite.Liru
-        manager.create(site)
-        val oldMachine = createdMachines[site]!!
+        runBlocking {
+            val site = SupportedSite.Liru
+            manager.create(site)
+            val oldMachine = createdMachines[site]!!
 
-        val result = manager.retry(site)
+            val result = manager.retry(site)
 
-        assertTrue(result.isSuccess)
-        assertTrue(oldMachine.closed)
-        val newMachine = createdMachines[site]!!
-        assertNotSame(oldMachine, newMachine)
-        assertTrue(newMachine.started)
+            assertTrue(result.isSuccess)
+            assertTrue(oldMachine.closed)
+            val newMachine = createdMachines[site]!!
+            assertNotSame(oldMachine, newMachine)
+            assertTrue(newMachine.started)
+        }
     }
 
     // endregion
@@ -122,12 +132,14 @@ class SessionsManagerContractTest {
 
     @Test
     fun `retry fails when site does not exist`() {
-        val site = SupportedSite.Liru
+        runBlocking {
+            val site = SupportedSite.Liru
 
-        val result = manager.retry(site)
+            val result = manager.retry(site)
 
-        assertTrue(result.isFailure)
-        assertIs<SessionManagerException.SessionNotFoundException>(result.exceptionOrNull())
+            assertTrue(result.isFailure)
+            assertIs<SessionManagerException.SessionNotFoundException>(result.exceptionOrNull())
+        }
     }
 
     // endregion
@@ -136,16 +148,18 @@ class SessionsManagerContractTest {
 
     @Test
     fun `getSessionHost returns host when state is Ready`() {
-        val site = SupportedSite.Liru
-        val sessionHost = StubSessionHost()
-        manager.create(site)
-        val machine = createdMachines[site]!!
-        machine.setState(SessionState.Ready(sessionHost))
+        runBlocking {
+            val site = SupportedSite.Liru
+            val sessionHost = StubSessionHost()
+            manager.create(site)
+            val machine = createdMachines[site]!!
+            machine.setState(SessionState.Ready(sessionHost))
 
-        val result = manager.getSessionHost(site)
+            val result = manager.getSessionHost(site)
 
-        assertTrue(result.isSuccess)
-        assertSame(sessionHost, result.getOrNull())
+            assertTrue(result.isSuccess)
+            assertSame(sessionHost, result.getOrNull())
+        }
     }
 
     // endregion
@@ -154,16 +168,18 @@ class SessionsManagerContractTest {
 
     @Test
     fun `getSessionHost fails when state is not Ready`() {
-        val site = SupportedSite.Liru
-        manager.create(site)
-        val machine = createdMachines[site]!!
-        machine.setState(SessionState.Authenticating)
+        runBlocking {
+            val site = SupportedSite.Liru
+            manager.create(site)
+            val machine = createdMachines[site]!!
+            machine.setState(SessionState.Authenticating)
 
-        val result = manager.getSessionHost(site)
+            val result = manager.getSessionHost(site)
 
-        assertTrue(result.isFailure)
-        val exception = assertIs<SessionManagerException.SessionNotReadyException>(result.exceptionOrNull())
-        assertEquals(SessionState.Authenticating, exception.currentState)
+            assertTrue(result.isFailure)
+            val exception = assertIs<SessionManagerException.SessionNotReadyException>(result.exceptionOrNull())
+            assertEquals(SessionState.Authenticating, exception.currentState)
+        }
     }
 
     // endregion
@@ -186,13 +202,15 @@ class SessionsManagerContractTest {
 
     @Test
     fun `close closes all machines and clears map`() {
-        manager.create(SupportedSite.Liru)
-        val machine = createdMachines[SupportedSite.Liru]!!
+        runBlocking {
+            manager.create(SupportedSite.Liru)
+            val machine = createdMachines[SupportedSite.Liru]!!
 
-        manager.close()
+            manager.close()
 
-        assertTrue(machine.closed)
-        assertFalse(manager.contains(SupportedSite.Liru))
+            assertTrue(machine.closed)
+            assertFalse(manager.contains(SupportedSite.Liru))
+        }
     }
 
     // endregion
@@ -201,8 +219,10 @@ class SessionsManagerContractTest {
 
     @Test
     fun `close on empty map completes without error`() {
-        manager.close()
-        // no exception thrown
+        runBlocking {
+            manager.close()
+            // no exception thrown
+        }
     }
 
     // endregion
@@ -276,7 +296,7 @@ private class ControllableSessionStateMachine : SessionStateMachine {
         return Result.success(Unit)
     }
 
-    override fun close() {
+    override suspend fun close() {
         closed = true
     }
 
@@ -294,7 +314,7 @@ private class FakeSessionsManager(
 
     private val machines = ConcurrentHashMap<SupportedSite, SessionStateMachine>()
 
-    override fun create(site: SupportedSite): Result<Unit> {
+    override suspend fun create(site: SupportedSite): Result<Unit> {
         // ConcurrentHashMap.putIfAbsent for thread-safety
         val newMachine = sessionStateMachineFactory(site)
         val existing = machines.putIfAbsent(site, newMachine)
@@ -315,7 +335,7 @@ private class FakeSessionsManager(
         return Result.success(machine.state.value)
     }
 
-    override fun retry(site: SupportedSite): Result<Unit> {
+    override suspend fun retry(site: SupportedSite): Result<Unit> {
         val oldMachine = machines.remove(site)
             ?: return Result.failure(SessionManagerException.SessionNotFoundException(site))
 
@@ -338,7 +358,7 @@ private class FakeSessionsManager(
         }
     }
 
-    override fun close() {
+    override suspend fun close() {
         machines.values.forEach { it.close() }
         machines.clear()
     }

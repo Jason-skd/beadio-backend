@@ -74,7 +74,9 @@ class ExecuteManagerImpl(
 
     override suspend fun onCleanup() {
         savePlan()
-        siteExecutors.values.forEach { it.close() }
+        for (executor in siteExecutors.values) {
+            executor.close()
+        }
     }
 
     private fun updateAggregatedState() {
@@ -85,7 +87,7 @@ class ExecuteManagerImpl(
         return siteExecutors.mapValues { it.value.state.value }
     }
 
-    private fun handleSiteFailure(site: SupportedSite, executor: SiteExecutor, failedState: SiteExecutionState.Failed) {
+    private suspend fun handleSiteFailure(site: SupportedSite, executor: SiteExecutor, failedState: SiteExecutionState.Failed) {
         val currentRetries = retryCount[site] ?: 0
 
         if (currentRetries < MAX_RETRIES) {
@@ -105,7 +107,9 @@ class ExecuteManagerImpl(
                 siteMonitorJob(site, newExecutor)
             }
         } else {
-            siteExecutors.values.forEach { it.close() }
+            for (executor in siteExecutors.values) {
+                executor.close()
+            }
             savePlan()
             transitionTo(ExecutionState.Failed(failedState.exception))
         }

@@ -508,7 +508,7 @@ private class FakePlanCreationManagerFactory : PlanCreationManagerFactory {
 
     override fun getState(): Result<PlanCreationState> = getStateBehavior()
 
-    override fun close() {
+    override suspend fun close() {
         closed = true
     }
 }
@@ -535,7 +535,7 @@ private class FakePlanCreationManager : PlanCreationManager {
 
     override fun savePlan(planName: String): Result<Unit> = savePlanBehavior(planName)
 
-    override fun close() {}
+    override suspend fun close() {}
 }
 
 // endregion

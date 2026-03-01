@@ -24,8 +24,10 @@ class InvestigateManagerContractTest {
 
     @AfterTest
     fun cleanup() {
-        createdManagers.forEach { it.close() }
-        createdManagers.clear()
+        runBlocking {
+            createdManagers.forEach { it.close() }
+            createdManagers.clear()
+        }
     }
 
     // region GWT-IF1: Factory.create 成功
@@ -188,10 +190,12 @@ class InvestigateManagerContractTest {
 
     @Test
     fun `GWT-IF7 factory close is idempotent`() {
-        val factory = createFactory()
+        runBlocking {
+            val factory = createFactory()
 
-        factory.close()
-        factory.close()
+            factory.close()
+            factory.close()
+        }
     }
 
     // endregion
@@ -325,10 +329,12 @@ class InvestigateManagerContractTest {
 
     @Test
     fun `GWT-IM6 close does not throw`() {
-        val manager = createManagerFromFactory()
+        runBlocking {
+            val manager = createManagerFromFactory()
 
-        manager.close()
-        createdManagers.remove(manager)
+            manager.close()
+            createdManagers.remove(manager)
+        }
     }
 
     // endregion
@@ -533,7 +539,7 @@ private class FakeSessionsManager(
 ) : SessionsManager {
     private val sessionHosts = mutableMapOf<SupportedSite, FakeSessionHost>()
 
-    override fun create(site: SupportedSite): Result<Unit> = Result.success(Unit)
+    override suspend fun create(site: SupportedSite): Result<Unit> = Result.success(Unit)
 
     override fun getState(site: SupportedSite): Result<SessionState> {
         return if (site in readySites) {
@@ -544,7 +550,7 @@ private class FakeSessionsManager(
         }
     }
 
-    override fun retry(site: SupportedSite): Result<Unit> = Result.success(Unit)
+    override suspend fun retry(site: SupportedSite): Result<Unit> = Result.success(Unit)
 
     override fun getSessionHost(site: SupportedSite): Result<SessionHost> {
         return if (site in readySites) {
@@ -555,7 +561,7 @@ private class FakeSessionsManager(
         }
     }
 
-    override fun close() {
+    override suspend fun close() {
         sessionHosts.values.forEach { it.close() }
     }
 }

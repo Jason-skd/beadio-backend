@@ -23,10 +23,12 @@ class ExecuteManagerContractTest {
 
     @AfterTest
     fun cleanup() {
-        createdManagers.forEach { it.close() }
-        createdManagers.clear()
-        createdFactories.forEach { it.close() }
-        createdFactories.clear()
+        runBlocking {
+            createdManagers.forEach { it.close() }
+            createdManagers.clear()
+            createdFactories.forEach { it.close() }
+            createdFactories.clear()
+        }
     }
 
     // region GWT-EM1: Factory create 验证
@@ -294,16 +296,16 @@ private class TestSessionsManager(
 ) : SessionsManager {
     private val testHost = TestExecutionSessionHost()
 
-    override fun create(site: SupportedSite): Result<Unit> = Result.success(Unit)
+    override suspend fun create(site: SupportedSite): Result<Unit> = Result.success(Unit)
     override fun getState(site: SupportedSite): Result<SessionState> {
         return sessionsReady[site]?.let { Result.success(it) }
             ?: Result.failure(RuntimeException("Session not found"))
     }
-    override fun retry(site: SupportedSite): Result<Unit> = Result.success(Unit)
+    override suspend fun retry(site: SupportedSite): Result<Unit> = Result.success(Unit)
     override fun getSessionHost(site: SupportedSite): Result<SessionHost> {
         return Result.success(testHost)
     }
-    override fun close() {
+    override suspend fun close() {
         testHost.close()
     }
 }
@@ -342,7 +344,7 @@ private class TestSiteExecutor(
         return Result.success(Unit)
     }
 
-    override fun close() {}
+    override suspend fun close() {}
 }
 
 private class TestPlanFile : PlanFile {

@@ -1,4 +1,4 @@
-package com.github.jasonskd.infrastructure.session
+package infrastructure.session
 
 import util.logger.CustomException
 import util.logger.LogLevel

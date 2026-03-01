@@ -1,8 +1,9 @@
 package service.investigation
 
 import kotlinx.coroutines.flow.StateFlow
+import util.state.Closeable
 
-interface InvestigateManager : AutoCloseable {
+interface InvestigateManager : Closeable {
     val state: StateFlow<InvestigationState>
     fun start(): Result<Unit>
 }

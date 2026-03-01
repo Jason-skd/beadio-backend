@@ -1,5 +1,6 @@
 package api
 
+import infrastructure.session.SessionCreatingException
 import io.ktor.http.*
 import kotlinx.serialization.Serializable
 import service.session.SessionManagerException
@@ -14,6 +15,10 @@ data class SessionExceptionResponse(
     companion object {
         fun resolve(ex: Throwable): Pair<HttpStatusCode, SessionExceptionResponse>? = when (ex) {
             is SessionManagerException -> statusFor(ex) to from(ex)
+            is SessionCreatingException -> HttpStatusCode.InternalServerError to SessionExceptionResponse(
+                message = ex.displayName,
+                exceptionType = SessionExceptionType.SESSION_CREATION_FAILED
+            )
             else -> null
         }
 

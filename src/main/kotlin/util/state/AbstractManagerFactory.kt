@@ -2,9 +2,13 @@ package util.state
 
 import kotlinx.coroutines.flow.StateFlow
 
+interface Closeable {
+    suspend fun close()
+}
+
 // Manager 生命周期基类
 // 提供 getManager/getState/close 的共享实现
-abstract class AbstractManagerFactory<M : AutoCloseable, S : State> : AutoCloseable {
+abstract class AbstractManagerFactory<M : Closeable, S : State> : Closeable {
 
     protected var currentManager: M? = null
 
@@ -21,7 +25,7 @@ abstract class AbstractManagerFactory<M : AutoCloseable, S : State> : AutoClosea
         return Result.success(managerStateFlow(manager).value)
     }
 
-    override fun close() {
+    override suspend fun close() {
         currentManager?.close()
         currentManager = null
     }

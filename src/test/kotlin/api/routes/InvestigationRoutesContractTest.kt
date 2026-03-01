@@ -355,7 +355,7 @@ private class FakeInvestigateManagerFactory : InvestigateManagerFactory {
 
     override fun getState(): Result<InvestigationState> = getStateBehavior()
 
-    override fun close() {
+    override suspend fun close() {
         closed = true
     }
 }
@@ -376,7 +376,7 @@ private class FakeInvestigateManager : InvestigateManager {
 
     override fun start(): Result<Unit> = startBehavior()
 
-    override fun close() {}
+    override suspend fun close() {}
 }
 
 /**

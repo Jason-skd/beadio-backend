@@ -24,8 +24,10 @@ class SiteExecutorContractTest {
 
     @AfterTest
     fun cleanup() {
-        createdExecutors.forEach { it.close() }
-        createdExecutors.clear()
+        runBlocking {
+            createdExecutors.forEach { it.close() }
+            createdExecutors.clear()
+        }
     }
 
     // region GWT-SE1: 初始状态
@@ -159,10 +161,12 @@ class SiteExecutorContractTest {
 
     @Test
     fun `GWT-SE6 close does not throw`() {
-        val executor = createExecutor()
+        runBlocking {
+            val executor = createExecutor()
 
-        executor.close()
-        createdExecutors.remove(executor)
+            executor.close()
+            createdExecutors.remove(executor)
+        }
     }
 
     // endregion
